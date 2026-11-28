@@ -76,3 +76,18 @@ resource "cloudflare_ruleset" "jiffley_www_redirect" {
     }
   }]
 }
+
+# Cloudflare's Email Address Obfuscation rewrites mailto links and injects a helper script
+# (`/cdn-cgi/scripts/<hash>/cloudflare-static/email-decode.min.js`) into every page that has one. Measured on 2026-11-28: the
+# served page carried it beside the site's own scripts, so the HTML Cloudflare returned was not the artifact CI deployed, and
+# the site's "no third-party requests" wording was one hop away from being wrong (same origin, no cookies - true, but a
+# reader counting requests would have found five, not four).
+#
+# Off for this zone only: the site's footer carries mailto links and they stay readable in the source, which is the point of
+# a plain static page. If a future page wants obfuscation, it can wrap the address itself rather than have the edge rewrite
+# the document.
+resource "cloudflare_zone_setting" "jiffley_email_obfuscation" {
+  zone_id    = data.cloudflare_zone.jiffley.zone_id
+  setting_id = "email_obfuscation"
+  value      = "off"
+}
