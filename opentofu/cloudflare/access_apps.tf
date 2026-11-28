@@ -163,6 +163,20 @@ resource "cloudflare_zero_trust_access_application" "argo" {
 # This is not an open door: Forgejo's registry authenticates every request with its own token (`/v2/` answers 401 with no
 # credentials), and a token is scoped per repository and per action (`read:package` / `write:package`). What the bypass
 # removes is only the *SSO* layer, which a machine client can never satisfy.
+# ACCEPTED RISK, and Cloudflare flags it as Critical — deliberately, with the evidence below, because a "Critical" that is
+# never resolved either gets re-raised forever or gets ignored along with the ones that matter. Archived in Security Center on
+# 2026-11-28 ("Overprovisioned Access Policies", subject `git.bismigel.dev/v2`).
+#
+# The bypass has to exist because a registry client discovers the auth realm BEFORE it can authenticate: buildah, docker and
+# skopeo read `WWW-Authenticate` from an unauthenticated `GET /v2/`, and with SSO in front of that path they get a 302 to an
+# HTML login page and fail. So the path is unauthenticated on purpose; the question is what it exposes, and that was measured
+# on 2026-11-28 rather than assumed:
+#
+#   GET /v2/                              -> 401, WWW-Authenticate: Bearer realm="https://git.bismigel.dev/v2/token"
+#   GET /v2/token?service=…&scope=…       -> 401 {"errors":[{"code":"UNAUTHORIZED"}]}
+#   GET /v2/bismigel/checks/tags/list     -> 401
+#   GET /                                  -> 302 -> bakuran.cloudflareaccess.com   (the UI stays gated)
+#
 resource "cloudflare_zero_trust_access_policy" "forgejo_registry" {
   account_id = var.account_id
   name       = "Forgejo registry (machine clients, no SSO)"
