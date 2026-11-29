@@ -195,13 +195,19 @@ resource "cloudflare_zero_trust_access_application" "forgejo_registry" {
 #
 # The operator-only three are left as they are: narrower than the household list is not a finding.
 
+# 2026-11-29: the operator is prepended here too, the same shape as Forgejo/Runbook below.
+# As imported, Household carried only var.household_emails, so the five apps attached to it
+# (Grafana, Homelab Media, Books, Tools, Argo Workflows) sent Access OTP codes to the household
+# gmail but never to the operator's pm.me -- Access does not send a code to an address no policy
+# includes, so the failure was silent. Owner directive: every app reachable through bismigel@pm.me.
 resource "cloudflare_zero_trust_access_policy" "household" {
   account_id = var.account_id
   name       = "Household"
   decision   = "allow"
-  include = [
-    for e in var.household_emails : { email = { email = e } }
-  ]
+  include = concat(
+    [{ email = { email = var.operator_email } }],
+    [for e in var.household_emails : { email = { email = e } }],
+  )
 }
 
 resource "cloudflare_zero_trust_access_policy" "operator" {
