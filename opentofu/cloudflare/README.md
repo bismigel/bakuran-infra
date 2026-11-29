@@ -7,6 +7,11 @@ settings, all seven Access applications and the R2 lifecycle are managed here.
 
 Use the Cloudflare token from SOPS. Never write it into a file or shell history.
 
+**Scope (measured 2026-11-29):** the SOPS `cloudflare_api_token` answers 401 on Access reads and
+403 on zone settings. For Access applies use Bitwarden **`cloudflare-apply-token`**
+(`bws secret get` into `TF_VAR_cloudflare_api_token`, never printed). The SOPS token remains the
+source for the DNS/zone work it was scoped for.
+
 The token is **not** at `/run/secrets/cloudflare_api_token` any more: the `cloudflare-sync` module that declared it was
 deleted on 2026-11-17 (a daily reconciler holding a broad token), and the next activation removed the file. The value is
 still in `secrets/homelab.yaml`, so read it there with the admin age key:
