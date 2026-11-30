@@ -108,6 +108,21 @@
       "container-log-max-size=10Mi"
       "--kubelet-arg"
       "container-log-max-files=3"
+      # NODE RESERVATIONS (2026-11-30). Until now the kubelet had NO system-reserved, no kube-reserved and
+      # eviction-hard carried only the two filesystem signals: measured on sitaw-amd during the night's
+      # incident, `kubeletconfig` reported systemReserved=None kubeReserved=None and evictionHard with
+      # imagefs/nodefs only. With no swap and nothing reserved, memory climbed to 14.7G of 15.3G and the
+      # kernel spent its time reclaiming; the kubelet stalled past the node-status timeout and the node
+      # went NotReady three times, taking Forgejo and the artifact server's Postgres primary with it.
+      # A node that OOMs the kubelet cannot evict anything, so the reservation is what makes eviction
+      # possible at all: -1G for the system and the kubelet itself, and a 300Mi memory floor that makes
+      # the kubelet evict pods instead of dying.
+      "--kubelet-arg"
+      "system-reserved=cpu=250m,memory=512Mi,ephemeral-storage=1Gi"
+      "--kubelet-arg"
+      "kube-reserved=cpu=250m,memory=512Mi"
+      "--kubelet-arg"
+      "eviction-hard=memory.available<300Mi,nodefs.available<10%,imagefs.available<10%"
       # Edge lock: NodePorts only on loopback, so only the local cloudflared
       # connector (-> 127.0.0.1:32080) can reach them; LAN clients cannot
       # bypass Cloudflare Access via NodePorts.
