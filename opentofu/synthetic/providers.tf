@@ -3,7 +3,7 @@ terraform {
   required_providers {
     checkly = {
       source  = "checkly/checkly"
-      version = "~> 1.7"
+      version = "~> 2.0"
     }
     grafana = {
       source  = "grafana/grafana"
