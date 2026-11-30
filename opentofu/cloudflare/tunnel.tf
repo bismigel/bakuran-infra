@@ -62,6 +62,16 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "main" {
       # configuration against the file that was supposed to describe it.
       { hostname = "vault.bismigel.dev", service = var.public_target },
       { hostname = "tools.ciceley.cc", service = var.public_target },
+      # Jiffley Shortlist, the product domain for the same app as the ciceley alias was: PUBLIC for the same
+      # reason - the Access application gates `/admin`, not the hostname - and pointed at the public ingress
+      # service exactly like the other public hosts, with no path rewrite (the app serves /healthz itself).
+      #
+      # Restored 2026-11-30 after a 404: this route existed in the LIVE tunnel configuration but in no state
+      # file, so the targeted apply that removed the ciceley alias (a single config object, rewritten from
+      # state) silently dropped it. The product's only public hostname was down for ~2 hours and nothing
+      # alerted. The lesson is about that object: it is all-or-nothing, and anything live-but-unmanaged
+      # disappears the first time it is applied.
+      { hostname = "shortlist.jiffley.com", service = var.public_target },
       # EasyShortlist is PUBLIC: only its /admin path is gated (the Access application below), not the ingress.
       # Same target as the other public hosts; routing it to admin_target would put the whole site behind Access.
       { hostname = "runbook.bismigel.dev", service = var.admin_target },
