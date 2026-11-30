@@ -46,16 +46,6 @@ resource "cloudflare_dns_record" "miguel_webhook" {
   ttl     = 1
 }
 
-resource "cloudflare_dns_record" "ciceley_easyshortlist" {
-  zone_id = var.ciceley_zone_id
-  name    = "easyshortlist.ciceley.cc"
-  type    = "CNAME"
-  content = "8dcc83bd-eb95-4c0d-8f71-b92a27d37649.cfargotunnel.com"
-  proxied = true
-  ttl     = 1
-  comment = "EasyShortlist (CV screening)"
-}
-
 # Mail for miguelarbis.dev: Proton custom domain. Interim sender for EasyShortlist (noreply@miguelarbis.dev) until it
 # has a brand domain. Values from Proton's domain wizard; never proxied. Keep the verification TXT: Proton re-checks it.
 resource "cloudflare_dns_record" "miguel_proton_verify" {
