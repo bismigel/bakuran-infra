@@ -1,0 +1,21 @@
+# Helm values for the `argocd` release (chart argo-cd 10.19.1), which is installed outside ArgoCD
+# by scripts/bootstrap-argocd.sh. Anything here is what a `helm upgrade --reuse-values` would keep;
+# anything NOT here is whatever the chart default was at install time.
+#
+# 2026-11-30: the live Deployment was patched by hand to these values. Said aloud because it is a
+# hand fix on a Helm-managed object: the alternative was a full chart upgrade at 04:30, which rolls
+# argocd-server, repo-server, applicationset and controller to change one number.
+#
+# Why: dex ran at 117 MiB working set against a 128 MiB limit for three hours and alerted
+# (ContainerMemoryNearLimit, warning). The limit was below dex's actual footprint, not a leak -
+# `container_memory_working_set_bytes` was flat at 117 MiB, and no restart had happened. 117 MiB is
+# not a number a 128 MiB limit can hold with any headroom, so the next allocation would have been an
+# OOMKill.
+dex:
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      cpu: 100m
+      memory: 256Mi
