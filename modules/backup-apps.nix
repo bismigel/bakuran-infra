@@ -109,8 +109,6 @@ let
     dump books     kavita      /config kavita
     dump books     lazylibrarian /config lazylibrarian
     dump books     audiobookshelf /config audiobookshelf
-    dump karakeep  karakeep    /data   karakeep
-    dump karakeep  meilisearch /meili_data meilisearch
     if [ "$failed" -ne 0 ]; then echo "error: $failed app dump(s) failed"; exit 1; fi
     out="/tmp/appdata-$(cat /proc/sys/kernel/hostname)-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"
     tar czf - -C "$w" . | ${pkgs.age}/bin/age -r "$AGE_RECIPIENT" > "$out"

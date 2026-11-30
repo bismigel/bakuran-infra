@@ -99,16 +99,6 @@ resource "cloudflare_dns_record" "r_83125968ae" {
   comment = "tunnel"
 }
 
-resource "cloudflare_dns_record" "r_f5ed136bfc" {
-  zone_id = var.zone_id
-  name    = "karakeep.bismigel.dev"
-  type    = "CNAME"
-  content = "8dcc83bd-eb95-4c0d-8f71-b92a27d37649.cfargotunnel.com"
-  proxied = true
-  ttl     = 1
-  comment = null
-}
-
 resource "cloudflare_dns_record" "r_a02534d7cc" {
   zone_id = var.zone_id
   name    = "kavita.bismigel.dev"
