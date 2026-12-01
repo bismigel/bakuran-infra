@@ -155,8 +155,18 @@
       runtime_type = "io.containerd.runc.v2"
 
     [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.nvidia.options]
-      BinaryName = "${pkgs.nvidia-container-toolkit}/bin/nvidia-container-runtime"
+      BinaryName = "${pkgs.nvidia-container-toolkit.tools}/bin/nvidia-container-runtime.cdi"
       SystemdCgroup = true
+  '';
+
+  environment.etc."nvidia-container-runtime/config.toml".text = ''
+    [nvidia-container-runtime]
+    mode = "cdi"
+    runtimes = ["/var/lib/rancher/k3s/data/current/bin/runc", "${pkgs.runc}/bin/runc"]
+
+    [nvidia-container-runtime.modes.cdi]
+    spec-dirs = ["/etc/cdi", "/var/run/cdi"]
+    default-kind = "nvidia.com/gpu"
   '';
 
   systemd.tmpfiles.rules = [
