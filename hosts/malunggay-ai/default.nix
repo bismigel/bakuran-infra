@@ -141,30 +141,40 @@
   ];
 
   # ---- Standalone single-node k3s (latest from nixpkgs-ai, SQLite, CDI enabled) ----------------
-  # k3s 1.36+ loads `/var/lib/rancher/k3s/agent/etc/containerd/config.toml.d/*.toml` via
-  # containerd `imports`, which merges cleanly into `[plugins."io.containerd.grpc.v1.cri"]`
-  # without colliding with k3s's own generated `config.toml` (unlike `config.toml.tmpl` which
-  # triggers "toml: table io.containerd.grpc.v1.cri already exists").
+  # k3s 1.36+ runs containerd 2.x (`version = 3`) and imports
+  # `/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d/*.toml`.
   environment.etc."rancher/k3s/containerd-99-nvidia.toml".text = ''
-    version = 2
+    version = 3
 
-    [plugins."io.containerd.grpc.v1.cri"]
+    [plugins.'io.containerd.cri.v1.runtime']
       enable_cdi = true
       cdi_spec_dirs = ["/etc/cdi", "/var/run/cdi"]
 
-    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.nvidia]
+    [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.nvidia]
       privileged_without_host_devices = false
       runtime_type = "io.containerd.runc.v2"
 
-    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.nvidia.options]
-      BinaryName = "${pkgs.nvidia-container-toolkit}/bin/nvidia-container-runtime"
+    [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.nvidia.options]
+      BinaryName = "${pkgs.nvidia-container-toolkit.tools}/bin/nvidia-container-runtime.cdi"
+      SystemdCgroup = true
+  '';
+
+  environment.etc."nvidia-container-runtime/config.toml".text = ''
+    [nvidia-container-runtime]
+    mode = "cdi"
+    runtimes = ["/var/lib/rancher/k3s/data/current/bin/runc", "${pkgs.runc}/bin/runc"]
+
+    [nvidia-container-runtime.modes.cdi]
+    spec-dirs = ["/etc/cdi", "/var/run/cdi"]
+    default-kind = "nvidia.com/gpu"
   '';
 
   systemd.tmpfiles.rules = [
     "d /mnt/models 0755 root root -"
-    "d /var/lib/rancher/k3s/agent/etc/containerd/config.toml.d 0755 root root -"
+    "d /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d 0755 root root -"
     "r /var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl - - - -"
-    "L+ /var/lib/rancher/k3s/agent/etc/containerd/config.toml.d/99-nvidia.toml - - - - /etc/rancher/k3s/containerd-99-nvidia.toml"
+    "r /var/lib/rancher/k3s/agent/etc/containerd/config.toml.d/99-nvidia.toml - - - -"
+    "L+ /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d/99-nvidia.toml - - - - /etc/rancher/k3s/containerd-99-nvidia.toml"
   ];
 
   services.k3s = {
