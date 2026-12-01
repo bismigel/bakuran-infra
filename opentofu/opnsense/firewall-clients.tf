@@ -77,10 +77,27 @@ resource "opnsense_firewall_filter_rule" "clients_jellyfin" {
   destination_port = "8096"
 }
 
+# Dedicated AI gateway on malunggay-ai (.85), same narrow pattern as Jellyfin above: TCP 443 only,
+# placed before `clients_block_mgmt`. Every request on :443 terminates TLS at the gateway and
+# requires a per-client LiteLLM virtual API key; SSH (:22), k3s API (:6443), and raw inference
+# ports remain blocked from VLAN 20.
+resource "opnsense_firewall_filter_rule" "clients_malunggay_ai" {
+  interface        = ["opt1"]
+  description      = "clients: malunggay-ai LiteLLM HTTPS gateway (TCP 443 only)"
+  sequence         = 4
+  action           = "pass"
+  direction        = "in"
+  protocol         = "TCP"
+  ip_protocol      = "inet"
+  source_net       = local.clients_net
+  destination_net  = "192.168.10.85"
+  destination_port = "443"
+}
+
 resource "opnsense_firewall_filter_rule" "clients_block_mgmt" {
   interface       = ["opt1"]
   description     = "clients: everything else is blocked from 192.168.10.0/24"
-  sequence        = 4
+  sequence        = 5
   action          = "block"
   direction       = "in"
   protocol        = "any"
@@ -93,7 +110,7 @@ resource "opnsense_firewall_filter_rule" "clients_block_mgmt" {
 resource "opnsense_firewall_filter_rule" "clients_to_wan" {
   interface       = ["opt1"]
   description     = "clients: internet access (routed out via the default gateway)"
-  sequence        = 5
+  sequence        = 6
   action          = "pass"
   direction       = "in"
   protocol        = "any"
