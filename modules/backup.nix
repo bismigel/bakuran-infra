@@ -26,12 +26,23 @@ let
       done
       cp /etc/rancher/k3s/k3s.yaml "$w/k3s.yaml" 2>/dev/null \
         || { echo "  missing k3s.yaml"; missing=$((missing+1)); }
-      # ESO root of trust
-      k3s kubectl -n external-secrets get secret bitwarden-access-token -o yaml \
-        > "$w/bws-access-token.yaml" 2>/dev/null \
-        || { echo "  missing BWS token"; missing=$((missing+1)); }
-      [ -s "$w/bws-access-token.yaml" ] \
-        || { echo "  BWS token empty"; missing=$((missing+1)); }
+      # ESO root of trust. Two lessons from 2026-12-01, when a single transient failure of this
+      # read failed the unit, no archive was uploaded, and BackupArchiveStale fired 36h later:
+      #   - the API is read at 00:2x, right after the nightly window; one blip must not decide the
+      #     archive's day, so retry a few times before giving up;
+      #   - the error was sent to /dev/null, so the journal said only "missing BWS token" and the
+      #     cause had to be re-derived by hand. kubectl's error text never contains secret data,
+      #     so it belongs in the journal.
+      attempt=1
+      while ! kubectl_err=$(k3s kubectl -n external-secrets get secret bitwarden-access-token -o yaml \
+                             2>&1 > "$w/bws-access-token.yaml"); do
+        echo "  BWS token read failed (attempt $attempt): $kubectl_err"
+        [ "$attempt" -ge 5 ] && break
+        attempt=$((attempt+1)); sleep 30
+      done
+      if [ ! -s "$w/bws-access-token.yaml" ]; then
+        echo "  missing BWS token after $attempt attempt(s)"; missing=$((missing+1))
+      fi
       if [ "$missing" -ne 0 ]; then
         echo "error: $missing credential file(s) missing; not uploading"
         exit 1
