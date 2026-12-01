@@ -6,14 +6,13 @@
   # so storage latency directly dictates tok/s (never Longhorn, never NFS). Using `/mnt/models`
   # also lets `homelab-context`'s `facts hosts` derive the mount automatically.
   #
-  # BEFORE RUNNING `nixos-anywhere`: boot the NixOS live ISO on the P520c, run
-  # `ls -la /dev/disk/by-id/nvme-*`, and replace the placeholder device path below with the exact
-  # non-partition by-id path (never a bare /dev/nvme0n1 letter, which changes by probe order).
+  # Samsung PM9A1 1 TB NVMe (`SAMSUNG MZVL21T0HCLR-00BL7`, PCIe 3.0 x4 on P520c), verified from
+  # the live ISO on 2026-12-01 (`ls -la /dev/disk/by-id/nvme-*`). Gives ~850 GiB on `/mnt/models`.
   disko.devices = {
     disk = {
       main = {
         type = "disk";
-        device = "/dev/disk/by-id/nvme-REPLACE_ME_ON_P520C";
+        device = "/dev/disk/by-id/nvme-SAMSUNG_MZVL21T0HCLR-00BL7_S64PNX0TB07137";
         content = {
           type = "gpt";
           partitions = {

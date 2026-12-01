@@ -40,6 +40,9 @@
     "e1000e"
   ];
   boot.kernelModules = [ "kvm-intel" ];
+  # Disable the onboard Intel AX210 Wi-Fi card (`wlp4s0`) at the driver level so the host can
+  # never dual-home onto VLAN 20 (network.md 7.13).
+  boot.blacklistedKernelModules = [ "iwlwifi" ];
   boot.kernelParams = [ "intel_iommu=on" "iommu=pt" ];
 
   hardware.cpu.intel.updateMicrocode = true;
@@ -68,16 +71,15 @@
   };
   hardware.nvidia-container-toolkit.enable = true;
 
-  # ---- Networking: static 192.168.10.85/24 on wired VLAN 10 (switch lan6), no Wi-Fi ------------
-  # Match any wired Ethernet NIC via systemd-networkd so first boot succeeds regardless of whether
-  # the P520c's Intel I219-LM enumerates as `eno1` or `enp0s31f6`. Wi-Fi is deliberately not
-  # configured (dual-homing VLAN 10 + VLAN 20 trips OPNsense's anti-spoof rule, network.md 7.13).
+  # ---- Networking: static 192.168.10.85/24 on wired VLAN 10 (eno1, f4:6b:8c:cb:f2:ec) ----------
+  # Wired Intel I219-LM (`eno1`, `e1000e`, 1000Mb/s, verified 2026-12-01). Onboard AX210 Wi-Fi
+  # (`wlp4s0`) is blacklisted above so this host never dual-homes VLAN 10 + VLAN 20.
   networking.networkmanager.enable = false;
   networking.useDHCP = false;
   networking.useNetworkd = true;
   systemd.network.enable = true;
   systemd.network.networks."10-lan" = {
-    matchConfig.Type = "ether";
+    matchConfig.Name = "eno1";
     address = [ "192.168.10.85/24" ];
     routes = [ { Gateway = "192.168.10.1"; } ];
     dns = [ "192.168.10.1" "192.168.10.80" ];
