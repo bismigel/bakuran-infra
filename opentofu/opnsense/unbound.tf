@@ -59,6 +59,24 @@ resource "opnsense_unbound_host_override" "jellyfin_lan" {
   description = "Jellyfin via the kube-vip LoadBalancer address, for LAN clients (http://jellyfin.lan:8096)"
 }
 
+# Dedicated AI gateway on malunggay-ai (.85) — kept in sync with modules/dns-secondary.nix on .80
+# so VLAN 10, VLAN 20, and Bakuran cluster clients resolve the same name on either resolver.
+resource "opnsense_unbound_host_override" "llm_lan" {
+  hostname    = "llm"
+  domain      = "lan"
+  rr          = "A"
+  server      = "192.168.10.85"
+  description = "LiteLLM HTTPS gateway on malunggay-ai (https://llm.lan/v1)"
+}
+
+resource "opnsense_unbound_host_override" "malunggay_ai_internal" {
+  hostname    = "malunggay-ai"
+  domain      = "internal"
+  rr          = "A"
+  server      = "192.168.10.85"
+  description = "malunggay-ai dedicated AI host (Lenovo P520c + RTX A4500)"
+}
+
 
 # Unbound's general/advanced settings, adopted 2026-11-25. Values are what the router ran on that date,
 # imported with `-generate-config-out` and a no-change plan - not chosen afresh. `dnssec` moved here from

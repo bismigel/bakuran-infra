@@ -4,6 +4,9 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Dedicated bleeding-edge channel for malunggay-ai (.85) so `nix flake update nixpkgs-ai`
+    # advances its kernel, NVIDIA open driver, CDI toolkit, and k3s without touching .80/.81/.82.
+    nixpkgs-ai.url = "github:NixOS/nixpkgs/nixos-unstable";
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
     deploy-rs.url = "github:serokell/deploy-rs";
@@ -12,7 +15,7 @@
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, disko, deploy-rs, sops-nix }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-ai, disko, deploy-rs, sops-nix }:
     let
       # Commands a *host* runs (ADR 0019: a command belongs to the repository that builds the closure it runs inside). They are
       # standard-library-only Go, so there is nothing to vendor and `vendorHash = null` is honest rather than a placeholder.
@@ -143,6 +146,19 @@
         ./hosts/patola-thinkcentre/default.nix
       ];
     };
+
+      # .85 (Lenovo ThinkStation P520c, 32 GB RAM, RTX A4500 20 GB) — dedicated standalone AI k3s host.
+      malunggay-ai = nixpkgs-ai.lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs = {
+          inherit self;
+          sshPubKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH+soIiTQA3y96cqgaPluR9i9Z9qCdypdSfH/w0KiYrb labanos@bakuran";
+        };
+        modules = [
+          disko.nixosModules.disko
+          ./hosts/malunggay-ai/default.nix
+        ];
+      };
     };
 
     # Push-based OS deploys:  nix run github:serokell/deploy-rs -- .#sitaw-amd
@@ -183,6 +199,14 @@
           profiles.system = {
             user = "root";
             path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.kamatis-mbp;
+          };
+        };
+        malunggay-ai = {
+          hostname = "192.168.10.85";
+          confirmTimeout = 300;
+          profiles.system = {
+            user = "root";
+            path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.malunggay-ai;
           };
         };
       };
@@ -262,9 +286,22 @@
             fi
             touch $out
           '';
+        ai = self.nixosConfigurations.malunggay-ai.config;
+        malunggay-ai-invariants =
+          assert msg ai.hardware.nvidia.open
+            "malunggay-ai must use NVIDIA open kernel modules (Ampere GA102 RTX A4500).";
+          assert msg ai.hardware.nvidia-container-toolkit.enable
+            "malunggay-ai must enable nvidia-container-toolkit for CDI GPU allocation.";
+          assert msg (ai.services.k3s.enable && ai.services.k3s.serverAddr == "" && !ai.services.k3s.clusterInit)
+            "malunggay-ai must stay a standalone SQLite k3s node — never joined to Bakuran's .80-.82 etcd quorum.";
+          assert msg (ai.networking.firewall.allowedTCPPorts == [ ])
+            "malunggay-ai must keep allowedTCPPorts empty; every listener is source-scoped in extraCommands.";
+          assert msg (nixpkgs.lib.hasInfix "--secrets-encryption" ai.services.k3s.extraFlags)
+            "malunggay-ai k3s must keep --secrets-encryption enabled.";
+          nixpkgs.legacyPackages.x86_64-linux.runCommand "malunggay-ai-invariants-ok" { } "touch $out";
       in
       base // {
-        x86_64-linux = base.x86_64-linux // { inherit wireguard-invariants; };
+        x86_64-linux = base.x86_64-linux // { inherit wireguard-invariants malunggay-ai-invariants; };
       };
   };
 }

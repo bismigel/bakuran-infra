@@ -97,6 +97,14 @@ resource "opnsense_kea_dhcpv4_reservation" "admin_laptop" {
   description = "the one device allowed to reach management from the clients VLAN (2026-11-01)"
 }
 
+resource "opnsense_kea_dhcpv4_reservation" "personal_pc" {
+  subnet_id   = opnsense_kea_dhcpv4_subnet.clients.id
+  ip_address  = "192.168.20.51"
+  hw_address  = "d8:80:83:c0:7c:d3"
+  hostname    = "personal-pc"
+  description = "personal AMD gaming PC on VLAN 20 Wi-Fi (stops DHCP drift, keeps local Ollama reachable)"
+}
+
 # Kea's general settings, adopted 2026-11-25 (provider 0.31.1; there was no resource for them at 0.14).
 # `interfaces` is load-bearing: drop `opt1` and VLAN 20 has a subnet nobody serves. It was the Ansible
 # baseline's `kea_interfaces` until this import; that check was removed so the fact lives here only.
