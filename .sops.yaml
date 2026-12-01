@@ -2,7 +2,11 @@ keys:
   - &calamansi-intel age1evc56v0u5l8yg2lkdc2degndc6rm8a4z7sqk2jx4pdhvq8d25cqqr4wla5
   - &sitaw-amd age140e2k8ype2mv6hlkus98qfq5v65c6k8k76qunnz62dypue4rl5pq5ptf9g
   - &patola-thinkcentre age1t737hd86f9p64gvydmn5paejejz6x42x3577e0hpmptjufpgmc8s3teeyh
-  - &kamatis-mbp age1k3m6w7c0u6qvnm9aeag0xwld68c956qp2c84gysl0ze43ggucuzqcjuk8z
+  # Re-keyed 2026-12-01: the host key was regenerated on 2026-11-28 (mtime 23:34), so the age
+  # identity derived from it no longer matched this anchor and `sops-install-secrets` failed at
+  # activation on .83 - which is why deploy-rs could not deploy the staging host. Derived with
+  # `ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key | ssh-to-age`.
+  - &kamatis-mbp age1f7fdh43q2vv3rf0vgxtyngzt6p5ycrranvrspxrlt5wdjxvdzy5ssv6chs
   # Admin age key stored at ~/.config/sops/age/homelab.txt (also in Bitwarden),
   # so secrets can be edited from nix-station without a host key.
   - &admin age1ehhdvs0pmvyf7lecwgwn2yleasdwzgs3a0au53teuz9u44tksp9s3jjvuy
