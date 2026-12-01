@@ -141,10 +141,12 @@
   ];
 
   # ---- Standalone single-node k3s (latest from nixpkgs-ai, SQLite, CDI enabled) ----------------
-  # Containerd template enables CDI (`/var/run/cdi/nvidia.yaml`) so NVIDIA Device Plugin and DRA
-  # drivers can allocate the RTX A4500 with bare-metal throughput.
-  environment.etc."rancher/k3s/containerd-config.toml.tmpl".text = ''
-    {{ template "base" . }}
+  # k3s 1.36+ loads `/var/lib/rancher/k3s/agent/etc/containerd/config.toml.d/*.toml` via
+  # containerd `imports`, which merges cleanly into `[plugins."io.containerd.grpc.v1.cri"]`
+  # without colliding with k3s's own generated `config.toml` (unlike `config.toml.tmpl` which
+  # triggers "toml: table io.containerd.grpc.v1.cri already exists").
+  environment.etc."rancher/k3s/containerd-99-nvidia.toml".text = ''
+    version = 2
 
     [plugins."io.containerd.grpc.v1.cri"]
       enable_cdi = true
@@ -160,8 +162,9 @@
 
   systemd.tmpfiles.rules = [
     "d /mnt/models 0755 root root -"
-    "d /var/lib/rancher/k3s/agent/etc/containerd 0755 root root -"
-    "L+ /var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl - - - - /etc/rancher/k3s/containerd-config.toml.tmpl"
+    "d /var/lib/rancher/k3s/agent/etc/containerd/config.toml.d 0755 root root -"
+    "r /var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl - - - -"
+    "L+ /var/lib/rancher/k3s/agent/etc/containerd/config.toml.d/99-nvidia.toml - - - - /etc/rancher/k3s/containerd-99-nvidia.toml"
   ];
 
   services.k3s = {
@@ -257,6 +260,7 @@
     pciutils
     lm_sensors
     nvtop
+    nvidia-container-toolkit
     util-linux
     e2fsprogs
   ];
