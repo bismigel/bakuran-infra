@@ -203,17 +203,24 @@
   };
 
   # ---- Host metrics for Bakuran's VictoriaMetrics ----------------------------------------------
+  # Bind 0.0.0.0 and wait for network-online.target: binding 192.168.10.85 directly raced
+  # systemd-networkd on boot (`bind: cannot assign requested address`, start-limit-hit).
+  # The firewall below restricts tcp/9100 strictly to Bakuran cluster nodes (.80-.82).
   services.prometheus.exporters.node = {
     enable = true;
-    listenAddress = "192.168.10.85";
+    listenAddress = "0.0.0.0";
     port = 9100;
     enabledCollectors = [ "systemd" "nvme" ];
+  };
+  systemd.services.prometheus-node-exporter = {
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
   };
 
   # ---- Strict source-scoped firewall -----------------------------------------------------------
   # Keep `allowedTCPPorts` empty so nothing opens to 0.0.0.0/0. Inference backends (Strata/vLLM)
-  # stay ClusterIP-only behind LiteLLM on :443; k8s API (:6443) and metrics (:9100/:9400) admit
-  # only Bakuran and admin sources.
+  # stay ClusterIP-only behind LiteLLM on :443; k8s API (:6443) and metrics (:9100/:9400/:9401)
+  # admit only Bakuran and admin sources.
   networking.firewall = {
     enable = true;
     checkReversePath = false;
@@ -231,8 +238,9 @@
       iptables -I nixos-fw 1 -p tcp -s 192.168.10.150 --dport 6443 -j nixos-fw-accept
       iptables -I nixos-fw 1 -p tcp -s 192.168.10.245 --dport 6443 -j nixos-fw-accept
 
-      # Metrics (:9100 node-exporter, :9400 dcgm-exporter): Bakuran cluster nodes only (.80-.82).
-      iptables -I nixos-fw 1 -p tcp -m iprange --src-range 192.168.10.80-192.168.10.82 -m multiport --dports 9100,9400 -j nixos-fw-accept
+      # Metrics (:9100 node-exporter, :9400 dcgm-exporter, :9401 vllm read-only /metrics proxy):
+      # Bakuran cluster nodes only (.80-.82).
+      iptables -I nixos-fw 1 -p tcp -m iprange --src-range 192.168.10.80-192.168.10.82 -m multiport --dports 9100,9400,9401 -j nixos-fw-accept
 
       # SSH (:22, key-only): LAN admin + admin laptop Wi-Fi (.20.50).
       iptables -I nixos-fw 1 -p tcp -s 192.168.10.0/24 --dport 22 -j nixos-fw-accept
@@ -245,7 +253,7 @@
       iptables -D nixos-fw -p tcp -s 192.168.20.50 --dport 6443 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.10.150 --dport 6443 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.10.245 --dport 6443 -j nixos-fw-accept 2>/dev/null || true
-      iptables -D nixos-fw -p tcp -m iprange --src-range 192.168.10.80-192.168.10.82 -m multiport --dports 9100,9400 -j nixos-fw-accept 2>/dev/null || true
+      iptables -D nixos-fw -p tcp -m iprange --src-range 192.168.10.80-192.168.10.82 -m multiport --dports 9100,9400,9401 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.10.0/24 --dport 22 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.20.50 --dport 22 -j nixos-fw-accept 2>/dev/null || true
     '';
