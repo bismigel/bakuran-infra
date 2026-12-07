@@ -16,6 +16,7 @@
 {
   imports = [
     ./disko.nix
+    ./dev.nix
   ];
 
   nixpkgs.config.allowUnfree = true;
@@ -120,7 +121,7 @@
       PermitRootLogin = "prohibit-password";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
-      AllowUsers = [ "root" "calamansi" ];
+      AllowUsers = [ "root" "calamansi" "labanos" ];
       MaxAuthTries = 3;
       LoginGraceTime = 30;
       ClientAliveInterval = 300;
@@ -193,6 +194,12 @@
       "--tls-san=192.168.10.85"
       "--kubelet-arg=container-log-max-size=10Mi"
       "--kubelet-arg=container-log-max-files=5"
+      # Reserve host + `dev-herdr.slice` (4 GiB hard cap) + k3s overhead so Allocatable drops cleanly
+      # from 8000m / 30.93 GiB to 7000m / ~25.93 GiB (still fits baseline 435m/1.14 GiB + peak
+      # single-GPU pods: llm-qwen4 2000m/14 GiB req, shortlist-train 5000m/12 GiB req & 24 GiB lim).
+      # Changing these restarts k3s.service — deploy only with lanes idle and no training active.
+      "--kubelet-arg=system-reserved=cpu=500m,memory=4Gi"
+      "--kubelet-arg=kube-reserved=cpu=500m,memory=1Gi"
     ];
   };
 

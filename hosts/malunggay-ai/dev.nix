@@ -1,0 +1,147 @@
+{ config, pkgs, lib, sshPubKey, ... }:
+
+# Remote development and headless Herdr workspace on malunggay-ai (.85).
+#
+# Design constraints (measured 2026-12-07):
+#   - Node capacity: 8 CPU, 30.93 GiB RAM (`32435976Ki`), systemd-oomd active.
+#   - Baseline system pods (12 pods): 435m CPU, 1.14 GiB memory requests.
+#   - Peak single-GPU pods (mutually exclusive): `llm-qwen4` 14 GiB req / 2 CPU,
+#     `bench/shortlist-train` 12 GiB req (24 GiB lim) / 5 CPU.
+#   - With `--system-reserved=cpu=500m,memory=4Gi` and `--kube-reserved=cpu=500m,memory=1Gi`,
+#     Allocatable becomes 7 000m CPU and ~25.93 GiB RAM — leaving room for every current lane
+#     and training pod while protecting host + dev sessions.
+#   - `/mnt/models` (839 G ext4, 601 G used, 196 G free) backs the `models` PVC and has no ext4
+#     project quotas, so dev workspaces live inside a fixed-size 40 GiB ext4 loop image
+#     (`/mnt/models/dev.img` -> `/mnt/dev`) that cannot crowd model weights.
+{
+  # Enable flakes for `nix develop` / checks on the remote dev host.
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  # Unprivileged dev account (no wheel/sudo; `calamansi` remains the sudo admin account).
+  # Linger keeps `systemd --user` and `herdr-server` running across SSH disconnects / lid closes.
+  users.users.labanos = {
+    isNormalUser = true;
+    linger = true;
+    openssh.authorizedKeys.keys = [ sshPubKey ];
+  };
+
+  # ---- Bounded 40 GiB dev filesystem on /mnt/models --------------------------------------------
+  # Fixed-size ext4 loop image enforces a hard 40 GiB cap so runaway repos or build caches can
+  # never exhaust the 196 G free on `/mnt/models`. Replaceable later with a dedicated SATA/NVMe
+  # disk in one of the P520c's spare bays without changing `/mnt/dev` paths.
+  systemd.services.malunggay-dev-image = {
+    description = "Initialize fixed-size 40 GiB ext4 image for malunggay-ai dev workspace";
+    after = [ "mnt-models.mount" ];
+    requires = [ "mnt-models.mount" ];
+    before = [ "mnt-dev.mount" ];
+    unitConfig.ConditionPathExists = "!/mnt/models/dev.img";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      ${pkgs.coreutils}/bin/truncate -s 40G /mnt/models/dev.img
+      ${pkgs.e2fsprogs}/bin/mkfs.ext4 -F -L malunggay-dev /mnt/models/dev.img
+    '';
+  };
+
+  fileSystems."/mnt/dev" = {
+    device = "/mnt/models/dev.img";
+    fsType = "ext4";
+    options = [
+      "loop"
+      "noatime"
+      "nofail"
+      "x-systemd.requires=malunggay-dev-image.service"
+      "x-systemd.after=malunggay-dev-image.service"
+      "x-systemd.requires-mounts-for=/mnt/models"
+    ];
+  };
+
+  # Keep `/home/labanos` on `/` for tiny dotfiles/SSH state so login never depends on `nofail`
+  # `/mnt/dev`, and initialize dev directories strictly after `/mnt/dev` is mounted (never on `/`).
+  systemd.services.malunggay-dev-dirs = {
+    description = "Ensure labanos dev directories exist inside /mnt/dev";
+    after = [ "mnt-dev.mount" ];
+    requires = [ "mnt-dev.mount" ];
+    wantedBy = [ "multi-user.target" ];
+    unitConfig.ConditionPathIsMountPoint = "/mnt/dev";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      ${pkgs.coreutils}/bin/install -d -m 0750 -o labanos -g users \
+        /mnt/dev/projects \
+        /mnt/dev/cache \
+        /mnt/dev/cache/gomod \
+        /mnt/dev/cache/uv \
+        /mnt/dev/go
+    '';
+  };
+
+  environment.extraInit = ''
+    if [ "''${USER:-}" = "labanos" ] && [ -d /mnt/dev/cache ]; then
+      export XDG_CACHE_HOME=/mnt/dev/cache
+      export GOPATH=/mnt/dev/go
+      export GOMODCACHE=/mnt/dev/cache/gomod
+      export UV_CACHE_DIR=/mnt/dev/cache/uv
+    fi
+  '';
+
+  # ---- Cgroup-bounded headless Herdr server (enforced by active systemd-oomd) ------------------
+  # 3 GiB soft / 4 GiB hard ceiling fits inside kubelet's 4 GiB `--system-reserved` budget so a
+  # runaway build or agent session is contained in-cgroup instead of OOM-killing k3s/GPU pods.
+  systemd.user.slices."dev-herdr" = {
+    description = "Resource-bounded slice for headless Herdr and dev shells";
+    sliceConfig = {
+      CPUAccounting = true;
+      MemoryAccounting = true;
+      TasksAccounting = true;
+      CPUWeight = 50;
+      MemoryHigh = "3G";
+      MemoryMax = "4G";
+      TasksMax = 4096;
+    };
+  };
+
+  systemd.user.services.herdr-server = {
+    description = "Headless Herdr terminal workspace server";
+    wantedBy = [ "default.target" ];
+    unitConfig.ConditionUser = "labanos";
+    path = with pkgs; [
+      bashInteractive
+      coreutils
+      git
+      go
+      ripgrep
+      fd
+      jq
+      tmux
+      kubectl
+      opentofu
+      nodejs_22
+      python3
+      herdr
+      nix
+      openssh
+    ];
+    serviceConfig = {
+      Slice = "dev-herdr.slice";
+      ExecStart = "${pkgs.herdr}/bin/herdr server";
+      Restart = "on-failure";
+      RestartSec = 3;
+    };
+  };
+
+  environment.systemPackages = with pkgs; [
+    herdr
+    go
+    ripgrep
+    fd
+    tmux
+    opentofu
+    nodejs_22
+    python3
+  ];
+}
