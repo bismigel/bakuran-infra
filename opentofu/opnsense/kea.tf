@@ -89,6 +89,17 @@ resource "opnsense_kea_dhcpv4_subnet" "clients" {
   auto_collect = false
 }
 
+# The access point's management address. It is outside the pool, so this is a guard against a factory reset
+# bringing it up on a random lease rather than a change to how it is addressed. The AP itself is static; the
+# reservation makes the estate's record of that address true even when the device forgets it.
+resource "opnsense_kea_dhcpv4_reservation" "access_point" {
+  subnet_id   = opnsense_kea_dhcpv4_subnet.lan.id
+  ip_address  = "192.168.10.2"
+  hw_address  = "ec:b9:31:02:4d:c0"
+  hostname    = "eap650"
+  description = "TP-Link EAP650 access point: management on VLAN 1, SSID tagged into VLAN 20"
+}
+
 resource "opnsense_kea_dhcpv4_reservation" "admin_laptop" {
   subnet_id   = opnsense_kea_dhcpv4_subnet.clients.id
   ip_address  = "192.168.20.50"

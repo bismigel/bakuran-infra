@@ -1,0 +1,49 @@
+package network
+
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config globals 'globals'
+	option ula_prefix 'fd0b:f441:2082::/48'
+
+config device 'switch'
+	option name 'switch'
+	option type 'bridge'
+	option macaddr '28:94:01:72:ab:f6'
+	option stp '0'
+	option igmp_snooping '1'
+
+config bridge-vlan 'lan_vlan'
+	option device 'switch'
+	option vlan '1'
+	option ports 'lan1 lan2 lan3 lan4 lan5 lan6 lan7 lan8'
+
+config device
+	option name 'switch.1'
+	option macaddr '28:94:01:72:ab:f6'
+
+config interface 'lan'
+	option device 'switch.1'
+	option proto 'static'
+	option ipaddr '192.168.10.3/24'
+	option netmask '255.255.255.0'
+	option ip6assign '60'
+	option gateway '192.168.10.1'
+	list dns '192.168.10.1'
+
+config bridge-vlan
+	option device 'switch'
+	option vlan '20'
+	list ports 'lan1:t'
+	list ports 'lan2:t'
+	list ports 'lan8:t'
+
+config bridge-vlan
+	option device 'switch'
+	option vlan '30'
+	list ports 'lan1:t'
+	list ports 'lan2:t'
+
