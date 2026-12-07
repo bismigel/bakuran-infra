@@ -77,6 +77,19 @@ resource "opnsense_unbound_host_override" "malunggay_ai_internal" {
   description = "malunggay-ai dedicated AI host (Lenovo P520c + RTX A4500)"
 }
 
+# External AMD GPU host (gaming PC, Arch Linux, wired eno1 static 192.168.10.86/24) — kept in sync
+# with modules/dns-secondary.nix on .80. Sits outside the .80-.84 cluster trusted range and outside
+# the .150-.240 Kea pool, next to .85 (malunggay-ai). Uses a host-side static IP + Unbound override
+# rather than opnsense_kea_dhcpv4_reservation because the OPNsense provider cannot create or read
+# Kea reservations (#104). Apply atomically with the Arch eno1 move and LiteLLM api_base repoint.
+resource "opnsense_unbound_host_override" "gaming_lan" {
+  hostname    = "gaming"
+  domain      = "lan"
+  rr          = "A"
+  server      = "192.168.10.86"
+  description = "External AMD GPU host (RX 7900 XTX Radiance lane, http://gaming.lan:8000/v1)"
+}
+
 
 # Unbound's general/advanced settings, adopted 2026-11-25. Values are what the router ran on that date,
 # imported with `-generate-config-out` and a no-change plan - not chosen afresh. `dnssec` moved here from

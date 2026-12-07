@@ -39,6 +39,7 @@ let
   internalNames = {
     "jellyfin.lan" = "192.168.10.84";
     "llm.lan" = "192.168.10.85";
+    "gaming.lan" = "192.168.10.86";
     "patola-thinkcentre.internal" = "192.168.10.80";
     "calamansi-intel.internal" = "192.168.10.81";
     "sitaw-amd.internal" = "192.168.10.82";
