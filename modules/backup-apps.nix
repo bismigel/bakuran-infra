@@ -29,15 +29,19 @@ let
       local ns=$1 dep=$2 path=$3 name=$4; shift 4
       local excl="" e
       for e in "$@"; do excl="$excl --exclude=$e"; done
-      if $K -n "$ns" exec "deploy/$dep" -- sh -c "cd '$path' && tar czf - $excl ." > "$w/$name.tgz" 2>"$w/$name.err"; then
-        if tar tzf "$w/$name.tgz" >/dev/null 2>&1; then
-          echo "  $name ok ($(du -h "$w/$name.tgz" | cut -f1))"
-          return 0
-        fi
-        echo "  $name INVALID (archive does not list): $(tail -1 "$w/$name.err" 2>/dev/null | cut -c1-200)"
-      else
-        echo "  $name SKIP: $(tail -1 "$w/$name.err" 2>/dev/null | cut -c1-200)"
+      # **The archive is the product, not the exit status.** A live app writes files while tar reads them, and BusyBox
+      # tar (inside every one of these pods) reports that as `exit 1` with no GNU `--warning` flag to silence it. On
+      # 2026-12-08 kavita "failed" this way, and a manual re-run of the exact command succeeded - the dump was fine and
+      # the status was the transient thing. So: run it, tolerate the status, and then validate the archive on the host.
+      # A warning that left a usable archive is reported as `ok (warned: …)` so it stays visible without failing the run.
+      $K -n "$ns" exec "deploy/$dep" -- sh -c "cd '$path' && tar czf - $excl ." > "$w/$name.tgz" 2>"$w/$name.err" || true
+      if tar tzf "$w/$name.tgz" >/dev/null 2>&1; then
+        local warn=""
+        [ -s "$w/$name.err" ] && warn=" (tar warned: $(tail -1 "$w/$name.err" | cut -c1-120))"
+        echo "  $name ok ($(du -h "$w/$name.tgz" | cut -f1))$warn"
+        return 0
       fi
+      echo "  $name INVALID (archive does not list): $(tail -1 "$w/$name.err" 2>/dev/null | cut -c1-200)"
       rm -f "$w/$name.tgz"; failed=$((failed + 1)); return 1
     }
       dump_live() { # <ns> <deploy> <path> <name>
