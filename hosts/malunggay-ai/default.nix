@@ -270,6 +270,11 @@
       # Bakuran cluster nodes only (.80-.82).
       iptables -I nixos-fw 1 -p tcp -m iprange --src-range 192.168.10.80-192.168.10.82 -m multiport --dports 9100,9400,9401 -j nixos-fw-accept
 
+      # NetBird mesh (`nb-lab`): the same two things a VLAN-20 phone gets - a shell and the LiteLLM
+      # front door - so a roaming device needs no port forward and no VPN server on the router.
+      iptables -I nixos-fw 1 -i nb-lab -p tcp --dport 22 -j nixos-fw-accept
+      iptables -I nixos-fw 1 -i nb-lab -p tcp --dport 443 -j nixos-fw-accept
+
       # SSH (:22, key-only): LAN admin + admin laptop Wi-Fi (.20.50).
       iptables -I nixos-fw 1 -p tcp -s 192.168.10.0/24 --dport 22 -j nixos-fw-accept
       iptables -I nixos-fw 1 -p tcp -s 192.168.20.50 --dport 22 -j nixos-fw-accept
@@ -284,7 +289,44 @@
       iptables -D nixos-fw -p tcp -m iprange --src-range 192.168.10.80-192.168.10.82 -m multiport --dports 9100,9400,9401 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.10.0/24 --dport 22 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.20.50 --dport 22 -j nixos-fw-accept 2>/dev/null || true
+      iptables -D nixos-fw -i nb-lab -p tcp --dport 22 -j nixos-fw-accept 2>/dev/null || true
+      iptables -D nixos-fw -i nb-lab -p tcp --dport 443 -j nixos-fw-accept 2>/dev/null || true
     '';
+  };
+
+  # ---- NetBird mesh: reach this host from anywhere, without opening a port ---------------------
+  # The dev workspace is the main one now and the phone has to reach it from outside the house.
+  # That rules out a VPN server on the router: it needs a public UDP endpoint, and this estate's
+  # only public path is a Cloudflare Tunnel (HTTP). A mesh peer dials OUT instead, so the router
+  # stays closed and the device works behind any NAT, including mobile data.
+  #
+  # Management stays on NetBird's SaaS. Self-hosted NetBird needs a publicly reachable STUN/TURN,
+  # i.e. exactly the inbound UDP this cannot have, so a self-hosted relay would be unreachable for
+  # the roaming client it exists to serve. The data plane is still WireGuard peer-to-peer; when a
+  # relay is used instead, `netbird status` says so.
+  #
+  # Access is scoped by the two iptables lines in `networking.firewall.extraCommands` above, not by
+  # the module: `openInternalFirewall` only opens NetBird's own DNS forwarder (UDP 5353/22054) and
+  # exposes no port. Interface name is pinned here so the firewall rules cannot outlive it.
+  # Enrolment is a one-time command, not a secret in git: this host does not import the sops
+  # module (its secrets are k8s-side), and the setup key is a one-shot token in any case -
+  # `netbird up --setup-key <key>` writes the peer identity to the state directory and it
+  # survives reboots. So the daemon starts with `login.enable = false` and lives on that identity:
+  #
+  #   nixos-rebuild switch --flake .#malunggay-ai     # this file
+  #   netbird up --setup-key <KEY>                    # once, as root; then revoke the key
+  #
+  # Keeping the key out of the store is deliberate: it is the only credential that can enrol a
+  # device into the mesh, and a one-shot key that already earned its keep does not need a home.
+  services.netbird.clients.lab = {
+    interface = "nb-lab";
+    login.enable = false;
+    # WireGuard listen port the daemon is configured with. `openFirewall` stays false: this host
+    # keeps no port open to the internet (`allowedTCPPorts = [ ]`, everything source-scoped), and a
+    # roaming client only has to *reach out*. Direct peer-to-peer still happens through NAT
+    # hole punching; when it cannot, NetBird relays, and `netbird status` says which was used.
+    port = 51820;
+    openFirewall = false;
   };
 
   # ---- Log retention & operator packages -------------------------------------------------------
