@@ -22,7 +22,12 @@
   users.users.labanos = {
     isNormalUser = true;
     linger = true;
-    openssh.authorizedKeys.keys = [ sshPubKey ];
+    openssh.authorizedKeys.keys = [
+      sshPubKey
+      # Same workstation key already authorized for root in default.nix; grants access strictly to
+      # the unprivileged `labanos` dev slice (no wheel/sudo) so `herdr machine add` works directly.
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILj/syjQTnLwTGNHC4IKec2QXJpzXOExBQKGJI6/p4Mz nix-station-opencode"
+    ];
   };
 
   # ---- Bounded 40 GiB dev filesystem on /mnt/models --------------------------------------------
