@@ -19,6 +19,16 @@
   # Enable flakes for `nix develop` / checks on the remote dev host.
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  # ---- NetBird mesh client CLI ---------------------------------------------------------------
+  # `services.netbird.clients.lab` (default.nix) brings the daemon, not the CLI, and the daemon
+  # socket lives at /run/netbird-lab/sock rather than NetBird's default /var/run/netbird/sock.
+  # Both are pinned here so `netbird status` / `netbird up` work without a store path on the line.
+  # NetBird itself restricts the socket to its own user group, so only root can drive it from here -
+  # which is what enrolment needs anyway, and root is reachable with `ssh root@127.0.0.1`.
+  # Socket path the module's daemon actually uses; without it `netbird status` looks in NetBird's
+  # default /var/run/netbird/sock and reports a daemon that is in fact running.
+  environment.variables.NB_DAEMON_ADDR = "unix:///run/netbird-lab/sock";
+
   # ---- Builds yield to the human -----------------------------------------------------------------
   # Measured 2026-12-08 after one day of uptime: ~1011 s of *full* memory-reclaim stall, and every
   # nix build running at SCHED_OTHER on all eight cores (`max-jobs = 8`, `cores = 0`, so a flake
@@ -214,6 +224,10 @@
     rsync
     # `orchestra-worker doctor` fails without it: workers run inside a bubblewrap sandbox.
     bubblewrap
+    # The NetBird CLI. `services.netbird.clients.lab` (default.nix) ships the daemon only, and
+    # NetBird restricts its socket to its own group, so enrolment runs as root - reachable here
+    # with `ssh root@127.0.0.1`, since this account has no sudo.
+    netbird
     # The agent/MCP plumbing: `bws` reads Bitwarden Secrets Manager (unfree, allowed on this host),
     # `uv`/`uvx` run the python MCP servers (`gitea-mcp`), `chromium` backs chrome-devtools MCP.
     # Declared, not `nix profile install`ed, so they survive an activation and upgrade with the host.
