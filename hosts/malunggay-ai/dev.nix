@@ -228,6 +228,10 @@
     # NetBird restricts its socket to its own group, so enrolment runs as root - reachable here
     # with `ssh root@127.0.0.1`, since this account has no sudo.
     netbird
+    # herdr-core (`hc`): the agent the Herdr app starts on this host. Declared because the app's own
+    # installer writes it to ~/.local/bin unpinned - and because that installer skips its copy when
+    # `herdr-core` is already on PATH, declaring it is what stops the drift instead of fighting it.
+    (pkgs.callPackage ./herdr-core.nix { })
     # The agent/MCP plumbing: `bws` reads Bitwarden Secrets Manager (unfree, allowed on this host),
     # `uv`/`uvx` run the python MCP servers (`gitea-mcp`), `chromium` backs chrome-devtools MCP.
     # Declared, not `nix profile install`ed, so they survive an activation and upgrade with the host.
