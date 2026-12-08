@@ -19,6 +19,17 @@
   # Enable flakes for `nix develop` / checks on the remote dev host.
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  # ---- Builds yield to the human -----------------------------------------------------------------
+  # Measured 2026-12-08 after one day of uptime: ~1011 s of *full* memory-reclaim stall, and every
+  # nix build running at SCHED_OTHER on all eight cores (`max-jobs = 8`, `cores = 0`, so a flake
+  # build can put 64 threads on 8 cores). That combination is what makes an interactive session
+  # stutter while something compiles; it is a scheduling problem, not a shortage of cores.
+  # SCHED_IDLE means builds use only the CPU nothing else wants, and the idle I/O class keeps them
+  # from queueing ahead of a shell on the nvme. Builds still finish at full speed on an idle box.
+  nix.daemonCPUSchedPolicy = "idle";
+  nix.daemonIOSchedClass = "idle";
+  nix.daemonIOSchedPriority = 7;
+
   # Unprivileged dev account (no wheel/sudo; `calamansi` remains the sudo admin account).
   # Linger keeps `systemd --user` and `herdr-server` running across SSH disconnects / lid closes.
   users.users.labanos = {
@@ -105,14 +116,19 @@
   '';
 
   # ---- Cgroup-bounded headless Herdr server (enforced by active systemd-oomd) ------------------
-  # Sized from what the workspace actually runs, not from a round number: three harnesses (pi,
-  # claude, agy) with their MCP servers and a headless Chromium measured ~2 GiB together (0.65 GiB
-  # for one session), so 8 GiB soft leaves room for a modest build and 12 GiB hard is the ceiling
-  # systemd-oomd enforces — in-cgroup, instead of the kernel OOM-killing k3s or a GPU pod.
+  # Kept generous for a developer's main box (three harnesses, browsers, builds) while still
+  # remaining inside the kubelet's reservation - see the note on the pairing below.
   #
-  # The 12 GiB hard cap is mirrored by kubelet's `--system-reserved` in default.nix. That pairing is
-  # the whole point: kubelet promises pods that 12 GiB is reserved for non-pod work, and this slice
-  # is the only non-pod consumer big enough to break the promise. Change one, change the other.
+  # 10G soft / 12G hard. The soft limit is where the cgroup starts reclaiming its own pages, so it
+  # sits well above what a full session uses (~2 GiB) and only bites a genuine build. The hard cap is
+  # mirrored by kubelet's `--system-reserved` in default.nix: kubelet promises pods that 12 GiB
+  # exists for non-pod work, and this slice is the only non-pod consumer big enough to break that
+  # promise. Change one, change the other.
+  #
+  # CPUWeight 500 makes interactive work in this slice win against k3s pods when they contend. It
+  # matters less than it looks: the real contention fix is `nix.daemonCPUSchedPolicy = "idle"` below,
+  # which puts builds at SCHED_IDLE so a compile never makes the terminal stutter.
+  #
   # A full-size build (chromium, llama.cpp) does not fit in 12 GiB and belongs outside the slice.
   # `CPUAccounting` was dropped: systemd 262 reports it as removed and ignored for slices, so it was
   # dead configuration that looked like it did something (user journal, 2026-12-08).
@@ -121,10 +137,10 @@
     sliceConfig = {
       MemoryAccounting = true;
       TasksAccounting = true;
-      CPUWeight = 200;
-      MemoryHigh = "8G";
+      CPUWeight = 500;
+      MemoryHigh = "10G";
       MemoryMax = "12G";
-      TasksMax = 4096;
+      TasksMax = 8192;
     };
   };
 

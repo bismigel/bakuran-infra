@@ -95,6 +95,18 @@
     };
   };
 
+  # ---- Compressed swap: elasticity instead of stalls --------------------------------------------
+  # There was no swap of any kind. PSI after one day of uptime reported ~1011 s in which *every*
+  # task was stalled on memory reclaim - that is the freeze. With no swap the only responses to
+  # running out are reclaim-thrash (slow) or the OOM killer (a session dies), and zram replaces both
+  # with a cheap compression job at RAM speed: nothing touches the disk and nothing is thrown away.
+  # 50% of RAM is only the device ceiling; it costs nothing until memory is actually tight.
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+    algorithm = "zstd";
+  };
+
   # ---- Kernel hardening + AI memory tuning -----------------------------------------------------
   boot.kernel.sysctl = {
     "kernel.kptr_restrict" = 2;
@@ -108,8 +120,14 @@
     "net.ipv4.ip_forward" = 1;
     "net.ipv4.conf.all.forwarding" = lib.mkForce 1;
     "net.ipv4.conf.default.forwarding" = 1;
-    # Keep Strata's warm MoE experts in the 32 GB RAM instead of paging them out.
-    "vm.swappiness" = 1;
+    # `vm.swappiness = 1` used to sit here, with a note about keeping Strata's warm MoE experts in
+    # RAM. That rule was about paging experts out to *disk*, and with no swap configured it did
+    # nothing at all - it was inert, not protective. 60 keeps hot anonymous pages resident while
+    # letting cold ones compress into zram, which is the trade that removes the stall without
+    # evicting the expert weights that matter. Swap-in from zram is RAM-speed, not disk-speed.
+    # `page-cluster = 0` reads one page per fault instead of a cluster: lower latency on zram.
+    "vm.swappiness" = 60;
+    "vm.page-cluster" = 0;
   };
 
   # ---- SSH & admin accounts (key-only, matching Bakuran policy) --------------------------------
