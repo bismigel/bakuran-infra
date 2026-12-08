@@ -178,5 +178,7 @@
     antigravity-cli
     gh
     rsync
+    # `orchestra-worker doctor` fails without it: workers run inside a bubblewrap sandbox.
+    bubblewrap
   ];
 }
