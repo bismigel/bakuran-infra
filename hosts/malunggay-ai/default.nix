@@ -194,11 +194,14 @@
       "--tls-san=192.168.10.85"
       "--kubelet-arg=container-log-max-size=10Mi"
       "--kubelet-arg=container-log-max-files=5"
-      # Reserve host + `dev-herdr.slice` (4 GiB hard cap) + k3s overhead so Allocatable drops cleanly
-      # from 8000m / 30.93 GiB to 7000m / ~25.93 GiB (still fits baseline 435m/1.14 GiB + peak
-      # single-GPU pods: llm-qwen4 2000m/14 GiB req, shortlist-train 5000m/12 GiB req & 24 GiB lim).
+      # Reserve host + `dev-herdr.slice` (12 GiB hard cap) + k3s overhead so Allocatable drops cleanly
+      # from 8000m / 30.93 GiB to 7000m / 18 804 488Ki (~17.93 GiB). The 12 GiB is the slice's
+      # MemoryMax in dev.nix: the two numbers are one decision, and if they drift apart kubelet is
+      # promising memory it cannot defend. Still fits baseline 435m/1.14 GiB + llm-qwen4
+      # 2000m/14 GiB req, and shortlist-train 5000m/12 GiB req; that job's 24 GiB limit plus a full
+      # dev slice cannot coexist, which is the mutual exclusion already designed in.
       # Changing these restarts k3s.service — deploy only with lanes idle and no training active.
-      "--kubelet-arg=system-reserved=cpu=500m,memory=4Gi"
+      "--kubelet-arg=system-reserved=cpu=500m,memory=12Gi"
       "--kubelet-arg=kube-reserved=cpu=500m,memory=1Gi"
     ];
   };
