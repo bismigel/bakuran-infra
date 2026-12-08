@@ -7,9 +7,11 @@
 #   - Baseline system pods (12 pods): 435m CPU, 1.14 GiB memory requests.
 #   - Peak single-GPU pods (mutually exclusive): `llm-qwen4` 14 GiB req / 2 CPU,
 #     `bench/shortlist-train` 12 GiB req (24 GiB lim) / 5 CPU.
-#   - With `--system-reserved=cpu=500m,memory=4Gi` and `--kube-reserved=cpu=500m,memory=1Gi`,
-#     Allocatable becomes 7 000m CPU and ~25.93 GiB RAM — leaving room for every current lane
-#     and training pod while protecting host + dev sessions.
+#   - With `--system-reserved=cpu=500m,memory=12Gi` and `--kube-reserved=cpu=500m,memory=1Gi`,
+#     Allocatable becomes 7 000m CPU and 18 804 488Ki (~17.93 GiB) RAM. The 12 GiB system
+#     reservation equals the `dev-herdr` slice's hard cap below, so it is a guarantee the kubelet can
+#     keep rather than a hope. It still covers baseline 1.14 GiB + a 14 GiB lane; a 24 GiB-limit
+#     training job no longer coexists with a full dev slice (those two were already exclusive).
 #   - `/mnt/models` (839 G ext4, 601 G used, 196 G free) backs the `models` PVC and has no ext4
 #     project quotas, so dev workspaces live inside a fixed-size 40 GiB ext4 loop image
 #     (`/mnt/models/dev.img` -> `/mnt/dev`) that cannot crowd model weights.
@@ -103,17 +105,25 @@
   '';
 
   # ---- Cgroup-bounded headless Herdr server (enforced by active systemd-oomd) ------------------
-  # 3 GiB soft / 4 GiB hard ceiling fits inside kubelet's 4 GiB `--system-reserved` budget so a
-  # runaway build or agent session is contained in-cgroup instead of OOM-killing k3s/GPU pods.
+  # Sized from what the workspace actually runs, not from a round number: three harnesses (pi,
+  # claude, agy) with their MCP servers and a headless Chromium measured ~2 GiB together (0.65 GiB
+  # for one session), so 8 GiB soft leaves room for a modest build and 12 GiB hard is the ceiling
+  # systemd-oomd enforces — in-cgroup, instead of the kernel OOM-killing k3s or a GPU pod.
+  #
+  # The 12 GiB hard cap is mirrored by kubelet's `--system-reserved` in default.nix. That pairing is
+  # the whole point: kubelet promises pods that 12 GiB is reserved for non-pod work, and this slice
+  # is the only non-pod consumer big enough to break the promise. Change one, change the other.
+  # A full-size build (chromium, llama.cpp) does not fit in 12 GiB and belongs outside the slice.
+  # `CPUAccounting` was dropped: systemd 262 reports it as removed and ignored for slices, so it was
+  # dead configuration that looked like it did something (user journal, 2026-12-08).
   systemd.user.slices."dev-herdr" = {
     description = "Resource-bounded slice for headless Herdr and dev shells";
     sliceConfig = {
-      CPUAccounting = true;
       MemoryAccounting = true;
       TasksAccounting = true;
-      CPUWeight = 50;
-      MemoryHigh = "3G";
-      MemoryMax = "4G";
+      CPUWeight = 200;
+      MemoryHigh = "8G";
+      MemoryMax = "12G";
       TasksMax = 4096;
     };
   };
