@@ -130,6 +130,12 @@
       herdr
       nix
       openssh
+      # Harness binaries the panes launch (`pi`, `claude`, `agy`) plus the tools agents expect.
+      pi-coding-agent
+      claude-code
+      antigravity-cli
+      gh
+      rsync
     ];
     serviceConfig = {
       Slice = "dev-herdr.slice";
@@ -148,5 +154,13 @@
     opentofu
     nodejs_22
     python3
+    # Agent toolchain so `pi`, `claude` and `agy` run on `.85` instead of the memory-constrained
+    # workstation (plan: docs/plans/2026-12-07-remote-herdr-dev-on-malunggay.md). Kept declarative so
+    # the three harnesses upgrade with the host, not with an ad-hoc `nix profile install`.
+    pi-coding-agent
+    claude-code
+    antigravity-cli
+    gh
+    rsync
   ];
 }
