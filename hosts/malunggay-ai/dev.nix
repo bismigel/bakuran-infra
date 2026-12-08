@@ -165,6 +165,50 @@
     };
   };
 
+  # ---- Headless Chromium for the `chrome-devtools` MCP (CDP on 127.0.0.1:9222) -------------------
+  # `chrome-devtools-mcp` attaches to a browser through `--browserUrl`, so one instance serves every
+  # harness on this host. Two deliberate choices:
+  #
+  #   * NOT in `dev-herdr.slice`. The browser is ~160 MB in its own cgroup, and keeping it out of the
+  #     agent budget means a stalled build can never freeze the browser the way it froze herdr on
+  #     2026-12-08, nor can a runaway page eat the 8 GiB the agents need.
+  #   * `--user-data-dir` on the persistent loop mount, never `%t`. The hand-written unit this
+  #     replaces used `/run/user/1001/chromium-cdp`, so every reboot silently dropped every cookie and
+  #     forced a fresh login. `RequiresMountsFor` makes a missing loop image a refusal to start
+  #     instead of a browser quietly writing its profile onto a full root filesystem.
+  #
+  # `--disable-dev-shm-usage` because the profile lives on an ext4 loop image, not a tmpfs sized for
+  # a renderer's arenas; `--ozone-platform=headless` + swiftshader because the A4500 is reserved for
+  # inference pods and a headless browser has no use for it. Playwright MCP does NOT share this
+  # browser: it launches its own instance with its own profile, so the two can never fight over a tab.
+  systemd.user.services.chromium-cdp = {
+    description = "Headless Chromium with CDP on 127.0.0.1:9222 (chrome-devtools MCP)";
+    wantedBy = [ "default.target" ];
+    unitConfig.ConditionUser = "labanos";
+    after = [ "default.target" ];
+    serviceConfig = {
+      ExecStart = lib.concatStringsSep " " [
+        "${pkgs.chromium}/bin/chromium"
+        "--headless=new"
+        "--remote-debugging-address=127.0.0.1"
+        "--remote-debugging-port=9222"
+        "--user-data-dir=/mnt/dev/cache/chromium-cdp"
+        "--no-first-run"
+        "--no-default-browser-check"
+        "--disable-gpu"
+        "--disable-dev-shm-usage"
+        "--noerrdialogs"
+        "--ozone-platform=headless"
+        "--ozone-override-screen-size=800,600"
+        "--use-angle=swiftshader-webgl"
+        "about:blank"
+      ];
+      RequiresMountsFor = [ "/mnt/dev" ];
+      Restart = "always";
+      RestartSec = 3;
+    };
+  };
+
   # Forgejo reachable at the same URL every agent config already uses (`http://127.0.0.1:18085`).
   # The workstation runs this port-forward by hand; on the always-on dev host it has to survive a
   # reboot, and `kubectl port-forward` exits when its stream drops, so `Restart=always` is required.
