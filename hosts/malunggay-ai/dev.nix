@@ -145,6 +145,22 @@
     };
   };
 
+  # Forgejo reachable at the same URL every agent config already uses (`http://127.0.0.1:18085`).
+  # The workstation runs this port-forward by hand; on the always-on dev host it has to survive a
+  # reboot, and `kubectl port-forward` exits when its stream drops, so `Restart=always` is required.
+  systemd.user.services.forgejo-portforward = {
+    description = "Port-forward Forgejo so the git remotes resolve on the dev host";
+    wantedBy = [ "default.target" ];
+    unitConfig.ConditionUser = "labanos";
+    after = [ "herdr-server.service" ];
+    serviceConfig = {
+      Slice = "dev-herdr.slice";
+      ExecStart = "${pkgs.kubectl}/bin/kubectl --kubeconfig /home/labanos/.kube/config -n forgejo port-forward svc/forgejo 18085:3000";
+      Restart = "always";
+      RestartSec = 5;
+    };
+  };
+
   environment.systemPackages = with pkgs; [
     herdr
     go
