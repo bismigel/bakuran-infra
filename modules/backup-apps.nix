@@ -34,7 +34,20 @@ let
       # 2026-12-08 kavita "failed" this way, and a manual re-run of the exact command succeeded - the dump was fine and
       # the status was the transient thing. So: run it, tolerate the status, and then validate the archive on the host.
       # A warning that left a usable archive is reported as `ok (warned: …)` so it stays visible without failing the run.
-      $K -n "$ns" exec "deploy/$dep" -- sh -c "cd '$path' && tar czf - $excl ." > "$w/$name.tgz" 2>"$w/$name.err" || true
+      # A dump can also die mid-stream: on 2026-12-08 immich-library failed with
+      #   `error reading from error stream: read tcp 127.0.0.1:…->127.0.0.1:6443: i/o timeout`
+      # i.e. the exec proxy to the local API server dropped a 1.5 GB transfer. That is transient and it is not the
+      # app's fault, so try twice before calling it a failure - the same two-attempt rule `dump_live` already uses for
+      # hermes. The second attempt starts from zero; a 1.5 GB stream is cheap next to a night with no archive.
+      local attempt=1
+      while [ "$attempt" -le 2 ]; do
+        $K -n "$ns" exec "deploy/$dep" -- sh -c "cd '$path' && tar czf - $excl ." > "$w/$name.tgz" 2>"$w/$name.err" || true
+        tar tzf "$w/$name.tgz" >/dev/null 2>&1 && break
+        echo "  $name attempt $attempt failed: $(tail -1 "$w/$name.err" 2>/dev/null | cut -c1-160)"
+        rm -f "$w/$name.tgz"
+        [ "$attempt" -eq 2 ] && break
+        attempt=$((attempt + 1)); sleep 5
+      done
       if tar tzf "$w/$name.tgz" >/dev/null 2>&1; then
         local warn=""
         [ -s "$w/$name.err" ] && warn=" (tar warned: $(tail -1 "$w/$name.err" | cut -c1-120))"
