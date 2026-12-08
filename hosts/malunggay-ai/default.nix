@@ -40,7 +40,11 @@
     "sd_mod"
     "e1000e"
   ];
-  boot.kernelModules = [ "kvm-intel" ];
+  boot.kernelModules = [
+    "kvm-intel"
+    # WireGuard's userspace side needs the tun device (`/dev/net/tun`) for tailscaled.
+    "tun"
+  ];
   # Disable the onboard Intel AX210 Wi-Fi card (`wlp4s0`) at the driver level so the host can
   # never dual-home onto VLAN 20 (network.md 7.13).
   boot.blacklistedKernelModules = [ "iwlwifi" ];
@@ -128,6 +132,31 @@
       ClientAliveCountMax = 2;
       X11Forwarding = false;
     };
+  };
+
+  # ---- Tailscale: operator access off-LAN without a WAN port -----------------------------------
+  # Remote shells (herdr TUI, `pi`, `kubectl`) had no path from outside the house: every listener on
+  # this host is source-scoped to `192.168.10.0/24` and `192.168.20.50`, and there is no cloudflared
+  # here by design — the tunnel publishes HTTP on `.81`/`.82` and cannot hand a phone an SSH session.
+  # network.md rule 12 forbids opening a WAN port to make remote administration convenient, so the
+  # mesh is the policy-compatible answer: tailscaled dials out over WireGuard and accepts nothing
+  # inbound.
+  #
+  # `useRoutingFeatures = "none"` is deliberate: this node is neither a subnet router nor an exit
+  # node, so joining the tailnet does not expose `192.168.10.0/24` to a roaming device and traffic
+  # cannot be routed *through* here.
+  #
+  # This is a deliberate second path onto the host. The physical Wi-Fi card stays blacklisted
+  # (network.md 7.13), but `tailscale0` is a virtual NIC, so an authenticated device on any network
+  # can now reach tcp/22 — which is the point of the feature, and why the firewall rule added in
+  # `extraCommands` below is exactly one port wide. Worth an ADR rather than a surprise.
+  #
+  # One-time login, run as root (labanos has no sudo here); state lives in /var/lib/tailscale, so a
+  # reboot does not need it again and no auth key has to be committed:
+  #   ssh root@192.168.10.85 tailscale up
+  services.tailscale = {
+    enable = true;
+    useRoutingFeatures = "none";
   };
 
   users.users.calamansi = {
@@ -252,6 +281,13 @@
       # SSH (:22, key-only): LAN admin + admin laptop Wi-Fi (.20.50).
       iptables -I nixos-fw 1 -p tcp -s 192.168.10.0/24 --dport 22 -j nixos-fw-accept
       iptables -I nixos-fw 1 -p tcp -s 192.168.20.50 --dport 22 -j nixos-fw-accept
+
+      # Tailscale (:22 only). The mesh arrives on `tailscale0` from wherever an authenticated
+      # device happens to be, so it is scoped to exactly the port an operator needs: no trusted
+      # interface, no 6443, no 9100/9400/9401, no 443. Tailnet ACLs still decide which of your
+      # devices may reach this node at all, and sshd stays key-only with `AllowUsers` unchanged.
+      # This adds an *accept* only; with tailscaled down the LAN rules above are untouched.
+      iptables -I nixos-fw 1 -i tailscale0 -p tcp --dport 22 -j nixos-fw-accept
     '';
     extraStopCommands = ''
       iptables -D nixos-fw -p tcp -s 192.168.10.0/24 --dport 443 -j nixos-fw-accept 2>/dev/null || true
@@ -263,6 +299,7 @@
       iptables -D nixos-fw -p tcp -m iprange --src-range 192.168.10.80-192.168.10.82 -m multiport --dports 9100,9400,9401 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.10.0/24 --dport 22 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.20.50 --dport 22 -j nixos-fw-accept 2>/dev/null || true
+      iptables -D nixos-fw -i tailscale0 -p tcp --dport 22 -j nixos-fw-accept 2>/dev/null || true
     '';
   };
 
