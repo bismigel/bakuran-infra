@@ -315,6 +315,15 @@
             "malunggay-ai dev slice ceiling changed. It is mirrored by --system-reserved in default.nix; if it shrinks, systemd-oomd kills an agent build, and if it grows past the reservation, a build can OOM-kill k3s or a GPU pod.";
           assert msg (nixpkgs.lib.hasInfix "system-reserved=cpu=500m,memory=12Gi" ai.services.k3s.extraFlags)
             "kubelet --system-reserved no longer matches the dev slice ceiling (12 GiB) in dev.nix. Change both or neither.";
+          # Zippiness for the person at the keyboard, and the two settings that produce it are easy to
+          # mistake for noise: builds at SCHED_IDLE (so a compile cannot starve the terminal) and
+          # compressed swap (so a memory spike compresses instead of freezing or OOM-killing a session).
+          # Measured before: ~1011 s of full memory-reclaim stall in one day, and builds at normal
+          # priority on 8 cores. Removing either silently brings the stutter back.
+          assert msg ai.zramSwap.enable
+            "malunggay-ai lost zram. With no disk swap there is then nothing between a memory spike and the OOM killer, and the freeze returns.";
+          assert msg (ai.nix.daemonCPUSchedPolicy == "idle")
+            "nix builds are back at normal CPU priority; a compile will starve interactive work again (that was the stutter, not a shortage of cores).";
           nixpkgs.legacyPackages.x86_64-linux.runCommand "malunggay-ai-invariants-ok" { } "touch $out";
       in
       base // {
