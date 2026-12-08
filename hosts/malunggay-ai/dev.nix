@@ -45,7 +45,11 @@
   users.users.labanos = {
     isNormalUser = true;
     linger = true;
+    # The Herdr iOS app's own key. It was added by hand to ~/.ssh/authorized_keys, which this
+    # attribute owns, so a deploy could take the phone's access away without saying so. Declared here
+    # (a public key; the private half never leaves the phone) so it survives every rebuild.
     openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID8rb/amRtnEQpFTDs6krP4QNdV2X897FXMgChNY0T60 herdr-mobile"
       sshPubKey
       # Same workstation key already authorized for root in default.nix; grants access strictly to
       # the unprivileged `labanos` dev slice (no wheel/sudo) so `herdr machine add` works directly.
