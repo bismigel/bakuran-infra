@@ -298,6 +298,14 @@
             "malunggay-ai must keep allowedTCPPorts empty; every listener is source-scoped in extraCommands.";
           assert msg (nixpkgs.lib.hasInfix "--secrets-encryption" ai.services.k3s.extraFlags)
             "malunggay-ai k3s must keep --secrets-encryption enabled.";
+          # The MCP servers are started by the agent harness, not by systemd, so when the tools they
+          # need are missing nothing logs a failure: on 2026-12-08 two of four servers were simply
+          # absent, and a session looked healthy with github and chrome-devtools only. These two
+          # assertions are what the missing pieces were, so a tidy-up fails here instead of quietly.
+          assert msg (nixpkgs.lib.hasInfix "HOME/.local/bin" ai.environment.extraInit)
+            "malunggay-ai dropped `~/.local/bin` from PATH. `forgejo-mcp-token` and `orchestra-worker` live there, and without them the gitea and artifact-server MCP servers fail to start.";
+          assert msg (ai.systemd.user.services ? chromium-cdp)
+            "malunggay-ai lost the chromium-cdp unit. The chrome-devtools MCP server attaches to CDP on 127.0.0.1:9222 and has no browser without it.";
           nixpkgs.legacyPackages.x86_64-linux.runCommand "malunggay-ai-invariants-ok" { } "touch $out";
       in
       base // {

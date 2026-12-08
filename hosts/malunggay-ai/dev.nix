@@ -85,7 +85,15 @@
     '';
   };
 
+  # `~/.local/bin` carries the agent helpers the MCP servers call by bare name
+  # (`forgejo-mcp-token`, `orchestra-worker`, `lane`, `forgejo-merge`). NixOS does not put it on
+  # PATH, and an MCP launcher inherits the PATH of the harness that spawned it, so a missing entry
+  # looks like "the MCP server failed to start" rather than like a PATH problem (2026-12-08: the
+  # gitea and artifact-server MCP servers silently disappeared for exactly this reason).
   environment.extraInit = ''
+    if [ "''${USER:-}" = "labanos" ]; then
+      export PATH="$HOME/.local/bin:''${PATH:-/run/current-system/sw/bin}"
+    fi
     if [ "''${USER:-}" = "labanos" ] && [ -d /mnt/dev/cache ]; then
       export XDG_CACHE_HOME=/mnt/dev/cache
       export GOPATH=/mnt/dev/go
@@ -180,5 +188,35 @@
     rsync
     # `orchestra-worker doctor` fails without it: workers run inside a bubblewrap sandbox.
     bubblewrap
+    # The agent/MCP plumbing: `bws` reads Bitwarden Secrets Manager (unfree, allowed on this host),
+    # `uv`/`uvx` run the python MCP servers (`gitea-mcp`), `chromium` backs chrome-devtools MCP.
+    # Declared, not `nix profile install`ed, so they survive an activation and upgrade with the host.
+    bws
+    uv
+    chromium
   ];
+
+  # Headless Chromium with CDP so the `chrome-devtools` MCP server has a browser to attach to
+  # (`--browserUrl http://127.0.0.1:9222` in ~/.agent/mcp/servers.json). A user unit: the browser
+  # must run as `labanos`, and that account already lingers.
+  systemd.user.services.chromium-cdp = {
+    description = "Headless Chromium with CDP on 127.0.0.1:9222 (chrome-devtools MCP)";
+    wantedBy = [ "default.target" ];
+    serviceConfig = {
+      ExecStart = pkgs.lib.concatStringsSep " " [
+        "${pkgs.chromium}/bin/chromium"
+        "--headless=new"
+        "--remote-debugging-address=127.0.0.1"
+        "--remote-debugging-port=9222"
+        "--user-data-dir=%t/chromium-cdp"
+        "--no-first-run"
+        "--no-default-browser-check"
+        "--disable-gpu"
+        "--disable-dev-shm-usage"
+        "about:blank"
+      ];
+      Restart = "always";
+      RestartSec = 3;
+    };
+  };
 }
