@@ -16,12 +16,29 @@ let
     K="k3s kubectl"
     w=$(mktemp -d); sealed=$(mktemp -d); trap 'rm -rf "$w" "$sealed"' EXIT
     failed=0
-    dump() { # <ns> <deploy> <path> <name>
-      if $K -n "$1" exec "deploy/$2" -- sh -c "cd '$3' && tar czf - ." > "$w/$4.tgz" 2>/dev/null; then
-        echo "  $4 ok ($(du -h "$w/$4.tgz" | cut -f1))"
+    # <ns> <deploy> <path> <name> [exclude...]
+    #
+    # Two things this does that the previous version did not, both learned on 2026-12-08 when forgejo failed at
+    # minute 8 and the only evidence was `2>/dev/null`:
+    #   - the exec's stderr is kept and its last line printed, so a failure names its cause instead of leaving a
+    #     bare SKIP that reads like a race;
+    #   - the archive is validated on the HOST (`tar tzf`, GNU tar from the service PATH) before it counts as ok.
+    #     The tar inside the pod is BusyBox 1.37, which rejects GNU's `--warning=no-file-changed`, so tolerating a
+    #     non-zero exit inside the container is not an option - validating the product here is.
+    dump() {
+      local ns=$1 dep=$2 path=$3 name=$4; shift 4
+      local excl="" e
+      for e in "$@"; do excl="$excl --exclude=$e"; done
+      if $K -n "$ns" exec "deploy/$dep" -- sh -c "cd '$path' && tar czf - $excl ." > "$w/$name.tgz" 2>"$w/$name.err"; then
+        if tar tzf "$w/$name.tgz" >/dev/null 2>&1; then
+          echo "  $name ok ($(du -h "$w/$name.tgz" | cut -f1))"
+          return 0
+        fi
+        echo "  $name INVALID (archive does not list): $(tail -1 "$w/$name.err" 2>/dev/null | cut -c1-200)"
       else
-        echo "  $4 SKIP"; rm -f "$w/$4.tgz"; failed=$((failed + 1))
+        echo "  $name SKIP: $(tail -1 "$w/$name.err" 2>/dev/null | cut -c1-200)"
       fi
+      rm -f "$w/$name.tgz"; failed=$((failed + 1)); return 1
     }
       dump_live() { # <ns> <deploy> <path> <name>
         # Hermes writes sockets and cache while tar reads. Excluding those keeps
@@ -48,10 +65,14 @@ let
     dump downloads sabnzbd     /config        sabnzbd
     dump default   jellyfin    /config        jellyfin
     dump monitoring grafana    /var/lib/grafana grafana
-    # Forgejo is a *mirror* of GitHub: the repositories are reproducible, so a plain
-    # tar of /data is proportionate. What it protects is the state GitHub does not
-    # have - users, mirror definitions and their stored credentials.
-    dump forgejo   forgejo     /data           forgejo
+    # Forgejo is no longer a mirror of GitHub - since ADR 0015 it is the origin. What is irreplaceable is
+    # /data/git plus the CNPG dump of forgejo-pg; the rest of /data was 8.2 GB on 2026-12-08, measured:
+    #   gitea/packages 5.1G (62%)  gitea/tmp, queues, indexers, log  ~47M  dumps 221M (a backup of a backup)
+    # A nightly 8.2 GB stream is slow by construction and is what failed at minute 8, so the transient set and
+    # the package registry are excluded here; the registry has its own weekly job below rather than being
+    # silently dropped.
+    dump forgejo   forgejo     /data           forgejo \
+         ./gitea/tmp ./gitea/queues ./gitea/indexers ./gitea/log ./dumps ./gitea/packages
     # Prometheus was removed on 2026-11-21 (#172: one metrics stack — VictoriaMetrics stores,
     # vmalert evaluates). This line stayed behind, so `kubectl exec deploy/prometheus` failed
     # every night, the SKIP counted as a failure, and the guard below therefore never uploaded
@@ -116,6 +137,29 @@ let
     rm -f "$out"
     echo "app state -> r2:$R2_BUCKET/appdata/"
   '';
+  packagesScript = pkgs.writeShellScript "homelab-backup-packages" ''
+    set -euo pipefail
+    env_file=/root/.config/homelab-backup.env
+    [ -f "$env_file" ] || { echo "missing $env_file"; exit 1; }
+    set -a; . "$env_file"; set +a
+    export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
+      RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT"
+    K="k3s kubectl"
+    w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
+    out="$w/forgejo-packages-$(cat /proc/sys/kernel/hostname)-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"
+    # Same evidence rule as the nightly: keep the exec's stderr and validate on the host (the pod's tar is BusyBox).
+    if ! $K -n forgejo exec deploy/forgejo -- sh -c 'cd /data && tar czf - ./gitea/packages' \
+         > "$w/payload.tgz" 2>"$w/payload.err"; then
+      echo "forgejo packages SKIP: $(tail -1 "$w/payload.err" 2>/dev/null | cut -c1-200)"; exit 1
+    fi
+    tar tzf "$w/payload.tgz" >/dev/null 2>&1 || { echo "forgejo packages INVALID: archive does not list"; exit 1; }
+    ${pkgs.age}/bin/age -r "$AGE_RECIPIENT" "$w/payload.tgz" > "$out"
+    ${pkgs.rclone}/bin/rclone copy "$out" "r2:$R2_BUCKET/packages/"
+    echo "forgejo packages -> r2:$R2_BUCKET/packages/ ($(du -h "$out" | cut -f1))"
+  '';
+
 in
 {
   systemd.services.homelab-backup-apps = {
@@ -126,6 +170,23 @@ in
       Type = "oneshot";
       ExecStart = script;
     };
+  };
+
+  # The Forgejo package registry (5.1 GB of blobs) is out of the nightly above on purpose: it is neither
+  # transient nor small, and its size is what made the nightly stream 8.2 GB. It gets its own weekly copy so
+  # nothing is silently dropped - if these artefacts turn out to be reproducible or mirrored elsewhere, delete
+  # this unit rather than shrink it.
+  systemd.services.homelab-backup-packages = {
+    description = "Weekly copy of the Forgejo package registry to R2 (the set the nightly excludes)";
+    path = with pkgs; [ coreutils gnutar gzip age rclone k3s ];
+    unitConfig.OnFailure = [ "homelab-alert@%N.service" ];
+    serviceConfig = { Type = "oneshot"; ExecStart = packagesScript; };
+  };
+
+  systemd.timers.homelab-backup-packages = {
+    description = "Weekly Forgejo package registry to R2";
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnCalendar = "Sun 03:30"; Persistent = true; RandomizedDelaySec = "1h"; };
   };
 
   systemd.timers.homelab-backup-apps = {
