@@ -95,8 +95,28 @@
   '';
 
   # ---- Cgroup-bounded headless Herdr server (enforced by active systemd-oomd) ------------------
-  # 3 GiB soft / 4 GiB hard ceiling fits inside kubelet's 4 GiB `--system-reserved` budget so a
-  # runaway build or agent session is contained in-cgroup instead of OOM-killing k3s/GPU pods.
+  # Everything a pane runs is charged here: the `pi`/`claude`/`agy` process, their MCP servers, and
+  # any build started in a pane. The original 3 GiB soft / 4 GiB hard ceiling was sized for the
+  # `herdr server` process alone and assumed a build would be *contained* by the soft limit.
+  #
+  # Measured 2026-12-08, it is contained the wrong way. A `nix flake check --no-build` in a pane took
+  # the slice to `memory.current` 3.47 GB against `memory.high` 3.00 GB; the slice holds almost no
+  # page cache (`anon` 3.43 GB, `file` 24 kB) and this host has no swap, so reclaim had nothing to
+  # evict (`pgscan` 3.31 M vs `pgsteal` 0.78 M) and pressure went to `full avg10=78.66` — every task
+  # in the slice, including the server's event loop, stalled in direct reclaim. `herdr status` then
+  # took 5.8 s over SSH (0.01 s locally), the client's endpoint health check timed out, and the
+  # remote TUI reconnected every ~4 minutes. Raising `memory.high` above current use collapsed the
+  # latency to 0.20 s and the pressure to `avg10=10`; that is the fix, not a theory.
+  #
+  # 6 GiB soft / 8 GiB hard is ~1.7x the observed worst case. The soft limit stays because a soft
+  # limit is what keeps a runaway agent from OOM-killing k3s/GPU pods, but it must sit far enough
+  # above normal use that ordinary work never trips it. These are still inside the node's headroom:
+  # `system-reserved` 4 GiB + `kube-reserved` 1 GiB are separate budgets, and measured peak kubepods
+  # usage is 16.6 GiB of 31.6 GiB. Heavy builds should still be kept out of the slice
+  # (`systemd-run --slice=build.slice --scope nix flake check`), because a pane's children inherit it.
+  # Deliberately no swap on this host: `vm.swappiness = 1` and the warm MoE expert cache are there
+  # so inference keeps its pages, and kubelet's LimitedSwap would hand a Burstable GPU lane swap up
+  # to its memory request — a stalling dev slice is a cheaper failure than a lane that pages.
   systemd.user.slices."dev-herdr" = {
     description = "Resource-bounded slice for headless Herdr and dev shells";
     sliceConfig = {
@@ -104,8 +124,8 @@
       MemoryAccounting = true;
       TasksAccounting = true;
       CPUWeight = 50;
-      MemoryHigh = "3G";
-      MemoryMax = "4G";
+      MemoryHigh = "6G";
+      MemoryMax = "8G";
       TasksMax = 4096;
     };
   };
