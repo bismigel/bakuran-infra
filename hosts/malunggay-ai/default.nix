@@ -23,6 +23,18 @@
 
   networking.hostName = "malunggay-ai";
 
+  # ---- Trust the estate's own CA ---------------------------------------------------------------
+  # Everything on this host that talks to `https://llm.lan` failed verification until it was given
+  # this file: `curl` exited 60 (unable to get local issuer), and `lane status` reported
+  # "gateway: DOWN" while the gateway was serving - a false alarm from a diagnostic, which is the
+  # worst kind. The sandboxed workers worked around it with ORCHESTRA_CA_BUNDLE; the host itself had
+  # no equivalent.
+  # The file is the public root CA from the other cluster (`ai-gateway/llm-tls` ca.crt, cn
+  # malunggay-ai-root-ca). It is committed here because a trust anchor is configuration, not a
+  # secret - and because an unstated one is how this drifts. Refresh it in the same PR that rotates
+  # that CA.
+  security.pki.certificateFiles = [ ./malunggay-ca.crt ];
+
   # ---- Boot, latest kernel, and P520c hardware -------------------------------------------------
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
