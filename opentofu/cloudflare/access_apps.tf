@@ -163,6 +163,20 @@ resource "cloudflare_zero_trust_access_application" "argo" {
 # This is not an open door: Forgejo's registry authenticates every request with its own token (`/v2/` answers 401 with no
 # credentials), and a token is scoped per repository and per action (`read:package` / `write:package`). What the bypass
 # removes is only the *SSO* layer, which a machine client can never satisfy.
+# ACCEPTED RISK, and Cloudflare flags it as Critical — deliberately, with the evidence below, because a "Critical" that is
+# never resolved either gets re-raised forever or gets ignored along with the ones that matter. Archived in Security Center on
+# 2026-11-28 ("Overprovisioned Access Policies", subject `git.bismigel.dev/v2`).
+#
+# The bypass has to exist because a registry client discovers the auth realm BEFORE it can authenticate: buildah, docker and
+# skopeo read `WWW-Authenticate` from an unauthenticated `GET /v2/`, and with SSO in front of that path they get a 302 to an
+# HTML login page and fail. So the path is unauthenticated on purpose; the question is what it exposes, and that was measured
+# on 2026-11-28 rather than assumed:
+#
+#   GET /v2/                              -> 401, WWW-Authenticate: Bearer realm="https://git.bismigel.dev/v2/token"
+#   GET /v2/token?service=…&scope=…       -> 401 {"errors":[{"code":"UNAUTHORIZED"}]}
+#   GET /v2/bismigel/checks/tags/list     -> 401
+#   GET /                                  -> 302 -> bakuran.cloudflareaccess.com   (the UI stays gated)
+#
 resource "cloudflare_zero_trust_access_policy" "forgejo_registry" {
   account_id = var.account_id
   name       = "Forgejo registry (machine clients, no SSO)"
@@ -217,6 +231,28 @@ resource "cloudflare_zero_trust_access_policy" "operator" {
   include    = [{ email = { email = var.operator_email } }]
 }
 
+
+# Jiffley Shortlist (the same app, its own domain), added 2026-11-28. Identical shape and identical reason to
+# `easyshortlist_admin` above: the site is public, `/admin` is not, and Cloudflare matches the most specific path. The
+# path is the literal `/admin` - not `/admin*` - because that is the string the current application proves: Cloudflare's
+# path matcher covers the subpaths, and the app gates its whole `/admin` route group itself (JWT + AAL2 +
+# OPERATOR_EMAILS), so nothing escapes either way.
+#
+# A second application means a second AUD. It goes into Bitwarden as `easyshortlist-cf-access-aud` and must be
+# reconciled with the app's ExternalSecret **with or before** the Ingress/kratos commit, or `/admin` refuses a valid
+# Access session and the app looks broken rather than gated. The old application stays until the old host's 301 lands.
+resource "cloudflare_zero_trust_access_application" "jiffley_shortlist_admin" {
+  account_id                 = var.account_id
+  name                       = "Jiffley Shortlist admin"
+  type                       = "self_hosted"
+  session_duration           = "8h"
+  self_hosted_domains        = ["shortlist.jiffley.com/admin"]
+  auto_redirect_to_identity  = false
+  enable_binding_cookie      = false
+  options_preflight_bypass   = false
+  http_only_cookie_attribute = true
+  policies                   = [{ id = cloudflare_zero_trust_access_policy.operator.id, precedence = 1 }]
+}
 
 # Artifact Server as a Cloudflare Access *SaaS* OIDC application (added 2026-11-25). This is the opposite of the
 # `self_hosted` apps above: it declares no domain, because it is not a gate. It makes Cloudflare the OpenID Connect

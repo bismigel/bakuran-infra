@@ -8,9 +8,9 @@
 # The zone is looked up rather than pinned in a variable, because the id is an identifier, not a
 # setting, and a hardcoded id in a public repository is a value that has to be maintained by hand -
 # which is how the tunnel ingress ended up with a hostname no file knew about.
-data "cloudflare_zone" "jiffley" {
-  filter = { name = "jiffley.com" }
-}
+# `data.cloudflare_zone.jiffley` is declared once, in records_jiffley.tf. Two blocks with one
+# address is an init error ("Duplicate data cloudflare_zone configuration") - which is what a rebase
+# looks like when both sides grew the same declaration independently.
 
 resource "cloudflare_zone_setting" "jiffley_always_use_https" {
   zone_id    = data.cloudflare_zone.jiffley.id
