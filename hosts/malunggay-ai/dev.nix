@@ -38,7 +38,9 @@
       # it tried (kubectl, gh, orchestra-worker, nix) was "command not found".
       # Local lane on purpose: bakuran-qwen4-xtx on the gaming PC, 65536 ctx, 8 slots, measured 0.27 s,
       # and it costs nothing. A stronger model is one flag away if the bot turns out to need it.
-      Environment = "PATH=%h/.local/bin:%h/.nix-profile/bin:/run/wrappers/bin:/run/current-system/sw/bin";
+      # Literal paths, not %h: a specifier there is not expanded, and the unit then ran with the literal
+      # string as PATH. /run/current-system/sw/bin is how the agent tools resolve here.
+      Environment = "PATH=/home/labanos/.local/bin:/home/labanos/.nix-profile/bin:/run/wrappers/bin:/run/current-system/sw/bin";
       ExecStart = "%h/.nix-profile/bin/pi-telegram -allow 607008268 -workdir %h/pi-telegram-work -pi /run/current-system/sw/bin/pi -token-file %h/.config/pi-telegram/token -model malunggay-ai/bakuran-qwen4-xtx";
       Restart = "always";
       RestartSec = 10;
