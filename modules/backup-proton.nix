@@ -95,8 +95,15 @@ in
       "$AGE" -d -i ${ageKey} "$archive" | "$TAR" -t >/dev/null
 
       # Append-only upload, then prove the copy matches.
+      # --protondrive-replace-existing-draft, and it is not optional. A long upload that dies part-way (measured
+      # 2026-12-09: `502 Bad Gateway` from zrh-storage.proton.me/storage/blocks at the 5.4 GiB mark) leaves a Proton
+      # *draft* behind, and the next attempt of the same run then fails with `422 Code=2500 - a draft exist`, so
+      # all three retries die for a reason that is not the original one. Reproduced twice in a row on the real
+      # archive, while a 300 MiB probe uploaded fine with this flag: the network is willing, the retry was the bug.
+      # With it, attempt 2 replaces attempt 1's orphan draft instead of colliding with it.
       "$RCLONE" --config "$clean_cfg" copy "$archive" proton:homelab-backups/ \
-        --immutable --transfers 2 --contimeout 30s --timeout 5m --retries 3 \
+        --immutable --transfers 2 --contimeout 30s --timeout 5m --retries 5 --retry-sleep 30s \
+        --protondrive-replace-existing-draft=true \
         --stats-one-line --log-level INFO
       # `check --one-way` takes a DIRECTORY as the destination, not the full object path - the first
       # version passed the file and died with 'is a file not a directory' after the upload had already
