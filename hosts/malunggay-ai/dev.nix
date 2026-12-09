@@ -19,6 +19,28 @@
   # Enable flakes for `nix develop` / checks on the remote dev host.
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  # ---- pi over Telegram: the durable chat we keep after hermes goes -------------------------------
+  # Deliberately NOT `wantedBy default.target`: Telegram allows one getUpdates poller per bot token, and
+  # hermes holds it until it is deleted. Enabling this first means both processes fight over updates and
+  # each gets 409s ("terminated by other getUpdates request"), which reads as a broken bot. Install now,
+  # `systemctl --user enable --now pi-telegram` in the same breath as removing hermes.
+  #
+  # The binary comes from the homelab-context flake (`nix profile install
+  # path:~/projects/homelab-context#pi-telegram`), the same way the agent's other tools arrive. The token
+  # is a 0600 file the program reads itself, so it never appears in a unit's Environment= or in `ps`.
+  systemd.user.services.pi-telegram = {
+    description = "pi over Telegram: a durable pi session in a fixed workdir";
+    unitConfig.ConditionUser = "labanos";
+    serviceConfig = {
+      ExecStart = "%h/.nix-profile/bin/pi-telegram -allow 607008268 -workdir %h/pi-telegram-work -pi /run/current-system/sw/bin/pi -token-file %h/.config/pi-telegram/token";
+      Restart = "always";
+      RestartSec = 10;
+      # A long prompt is a long run: do not SIGKILL the agent mid-answer.
+      TimeoutStopSec = "30s";
+      KillSignal = "SIGTERM";
+    };
+  };
+
   # ---- NetBird mesh client CLI ---------------------------------------------------------------
   # `services.netbird.clients.lab` (default.nix) brings the daemon, not the CLI, and the daemon
   # socket lives at /run/netbird-lab/sock rather than NetBird's default /var/run/netbird/sock.
