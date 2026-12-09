@@ -25,7 +25,7 @@
 #   * retention is deliberate and bounded: only archives older than 60 days are deleted, so a bug can never touch the
 #     recent copies.
 #   * OnFailure -> homelab-alert, so an expired Proton session pages instead of going silent.
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, unstable, ... }:
 
 let
   cfgFile = "/root/.config/rclone/proton.conf";
@@ -56,7 +56,14 @@ in
         RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
         RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
         RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT"
-      RCLONE=${pkgs.rclone}/bin/rclone
+      # rclone from nixpkgs-unstable, pinned by the flake lock, NOT pkgs.rclone. Proton changed their API and rejects
+      # the client version in the 25.11 branch (1.72.1): "This version of the app is no longer supported" (Code=5003),
+      # which broke the weekly offsite silently from 2026-11-30 until ProtonBackupStale fired on 2026-12-09.
+      # Measured 2026-12-09 on this host, with the unit's own token-stripping and the real sops config:
+      #   1.72.1 -> Code=5003 "no longer supported"        (cannot log in at all)
+      #   1.75.2 -> lists proton:homelab-backups           (logs in from the stored username+password+TOTP seed)
+      # Only the Proton backend is affected; the R2 copies in the other modules stay on pkgs.rclone.
+      RCLONE=${unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.rclone}/bin/rclone
       AGE=${pkgs.age}/bin/age
       TAR=${pkgs.gnutar}/bin/tar
       GREP=${pkgs.gnugrep}/bin/grep
