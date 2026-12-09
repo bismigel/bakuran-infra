@@ -30,6 +30,11 @@
   # is a 0600 file the program reads itself, so it never appears in a unit's Environment= or in `ps`.
   systemd.user.services.pi-telegram = {
     description = "pi over Telegram: a durable pi session in a fixed workdir";
+    # Declared rather than enabled by hand. Enabling it with `systemctl --user enable` back when it was
+    # installed wrote ~/.config/systemd/user/pi-telegram.service pointing at THAT build's store path, and
+    # a user-level file shadows /etc: every later deploy of this unit was ignored while the machine kept
+    # running the first version. Measured: FragmentPath was the home-directory symlink, not /etc.
+    wantedBy = [ "default.target" ];
     unitConfig.ConditionUser = "labanos";
     serviceConfig = {
       # The model and the PATH are set here rather than inherited, because a systemd user unit gets
