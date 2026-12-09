@@ -41,12 +41,13 @@
       # neither: `pi`'s own default was `deepseek-flash` (a metered cloud alias, via the estate gateway)
       # and the unit's PATH is coreutils and systemd only - so the bot could answer but every shell tool
       # it tried (kubectl, gh, orchestra-worker, nix) was "command not found".
-      # Local lane on purpose: bakuran-qwen4-xtx on the gaming PC, 65536 ctx, 8 slots, measured 0.27 s,
-      # and it costs nothing. A stronger model is one flag away if the bot turns out to need it.
+      # local/auto on purpose: the estate's semantic router, which picks the lane per prompt (the same
+      # alias kagent uses - measured 200 in 0.66 s from kagent's namespace). Naming one backend here
+      # would pin the bot to it and quietly stop following the router when the lanes change.
       # Literal paths, not %h: a specifier there is not expanded, and the unit then ran with the literal
       # string as PATH. /run/current-system/sw/bin is how the agent tools resolve here.
       Environment = "PATH=/home/labanos/.local/bin:/home/labanos/.nix-profile/bin:/run/wrappers/bin:/run/current-system/sw/bin";
-      ExecStart = "%h/.nix-profile/bin/pi-telegram -allow 607008268 -workdir %h/pi-telegram-work -pi /run/current-system/sw/bin/pi -token-file %h/.config/pi-telegram/token -model malunggay-ai/bakuran-qwen4-xtx";
+      ExecStart = "%h/.nix-profile/bin/pi-telegram -allow 607008268 -workdir %h/pi-telegram-work -pi /run/current-system/sw/bin/pi -token-file %h/.config/pi-telegram/token -model local/auto";
       Restart = "always";
       RestartSec = 10;
       # A long prompt is a long run: do not SIGKILL the agent mid-answer.
