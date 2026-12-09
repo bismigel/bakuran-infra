@@ -32,7 +32,14 @@
     description = "pi over Telegram: a durable pi session in a fixed workdir";
     unitConfig.ConditionUser = "labanos";
     serviceConfig = {
-      ExecStart = "%h/.nix-profile/bin/pi-telegram -allow 607008268 -workdir %h/pi-telegram-work -pi /run/current-system/sw/bin/pi -token-file %h/.config/pi-telegram/token";
+      # The model and the PATH are set here rather than inherited, because a systemd user unit gets
+      # neither: `pi`'s own default was `deepseek-flash` (a metered cloud alias, via the estate gateway)
+      # and the unit's PATH is coreutils and systemd only - so the bot could answer but every shell tool
+      # it tried (kubectl, gh, orchestra-worker, nix) was "command not found".
+      # Local lane on purpose: bakuran-qwen4-xtx on the gaming PC, 65536 ctx, 8 slots, measured 0.27 s,
+      # and it costs nothing. A stronger model is one flag away if the bot turns out to need it.
+      Environment = "PATH=%h/.local/bin:%h/.nix-profile/bin:/run/wrappers/bin:/run/current-system/sw/bin";
+      ExecStart = "%h/.nix-profile/bin/pi-telegram -allow 607008268 -workdir %h/pi-telegram-work -pi /run/current-system/sw/bin/pi -token-file %h/.config/pi-telegram/token -model malunggay-ai/bakuran-qwen4-xtx";
       Restart = "always";
       RestartSec = 10;
       # A long prompt is a long run: do not SIGKILL the agent mid-answer.
