@@ -22,7 +22,6 @@ resource "cloudflare_zero_trust_access_application" "media" {
   self_hosted_domains = [
     "sonarr.bismigel.dev", "radarr.bismigel.dev", "prowlarr.bismigel.dev",
     "bazarr.bismigel.dev", "qbittorrent.bismigel.dev", "sabnzbd.bismigel.dev",
-    "holyarrs.bismigel.dev",
     "homepage.bismigel.dev", "prometheus.bismigel.dev",
   ]
   auto_redirect_to_identity  = false
@@ -246,4 +245,24 @@ resource "cloudflare_zero_trust_access_application" "artifact_server" {
     redirect_uris = ["https://artifact.bismigel.dev/auth/callback"]
     scopes        = ["openid", "email", "profile"]
   }
+}
+
+# HolyArrs gets its OWN application rather than joining the "Homelab Media" one, and that is
+# deliberate: that app still declares the deprecated `self_hosted_domains`, so touching it makes the
+# provider migrate it to `destinations` in the same apply. Measured 2026-12-09: the plan for that
+# migration dropped all eight of its destinations and re-added only the new one - i.e. sonarr, radarr,
+# prowlarr, bazarr, qbittorrent, sabnzbd, homepage and prometheus would have lost their SSO gate to
+# add one media app. The migration belongs in its own PR, one app at a time, with a check before and
+# after. This resource uses the modern `domain` attribute and touches nothing else.
+resource "cloudflare_zero_trust_access_application" "holyarrs" {
+  account_id                 = var.account_id
+  name                       = "HolyArrs"
+  type                       = "self_hosted"
+  domain                     = "holyarrs.bismigel.dev"
+  session_duration           = "730h"
+  auto_redirect_to_identity  = false
+  enable_binding_cookie      = false
+  options_preflight_bypass   = false
+  http_only_cookie_attribute = true
+  policies                   = [{ id = cloudflare_zero_trust_access_policy.household.id, precedence = 1 }]
 }
