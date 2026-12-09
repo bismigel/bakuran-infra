@@ -69,4 +69,10 @@
         msg:
           - "os-vnstat is installed. It monitors NOTHING until interfaces are chosen:"
           - "  Services -> VnStat -> enable WAN and LAN"
-          - "Verify afterwards with:  ops/../? -- or: curl -sk -u $KEY:$SECRET https://192.168.2.1/api/vnstat/service/status"
+          # The address is the router's LAN, read from the inventory's ansible_host rather than typed: this line
+          # said 192.168.2.1, which is the Bell hub's address and was the router's before the 2026-11 renumber. An
+          # operator following it would have queried the wrong device and concluded vnstat was broken.
+          # --check, not `-e audit=1`: this play has no audit flag, and an unknown extra var is ignored rather
+          # than refused, so `-e audit=1` here would have APPLIED the play while reading as a read-only check.
+          - "Verify afterwards with: ./run.sh playbooks/vnstat.yml --check --diff"
+          - "  or by hand: curl -sk -u \"$OPNSENSE_API_KEY:$OPNSENSE_API_SECRET\" https://{{ ansible_host }}/api/vnstat/service/status"
