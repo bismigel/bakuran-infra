@@ -22,6 +22,7 @@ resource "cloudflare_zero_trust_access_application" "media" {
   self_hosted_domains = [
     "sonarr.bismigel.dev", "radarr.bismigel.dev", "prowlarr.bismigel.dev",
     "bazarr.bismigel.dev", "qbittorrent.bismigel.dev", "sabnzbd.bismigel.dev",
+    "holyarrs.bismigel.dev",
     "homepage.bismigel.dev", "prometheus.bismigel.dev",
   ]
   auto_redirect_to_identity  = false

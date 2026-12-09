@@ -46,6 +46,9 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "main" {
       { hostname = "grafana.bismigel.dev", service = var.admin_target },
       { hostname = "agent.bismigel.dev", service = var.admin_target },
       { hostname = "sonarr.bismigel.dev", service = var.admin_target },
+      # HolyArrs replaces sonarr/radarr/prowlarr/bazarr (bakuran-gitops #374). Same admin ingress and
+      # the same household Access app until the old four are retired.
+      { hostname = "holyarrs.bismigel.dev", service = var.admin_target },
       { hostname = "radarr.bismigel.dev", service = var.admin_target },
       { hostname = "prowlarr.bismigel.dev", service = var.admin_target },
       { hostname = "bazarr.bismigel.dev", service = var.admin_target },
