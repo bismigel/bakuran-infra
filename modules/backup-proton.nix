@@ -102,7 +102,7 @@ in
       # archive, while a 300 MiB probe uploaded fine with this flag: the network is willing, the retry was the bug.
       # With it, attempt 2 replaces attempt 1's orphan draft instead of colliding with it.
       "$RCLONE" --config "$clean_cfg" copy "$archive" proton:homelab-backups/ \
-        --immutable --transfers 2 --contimeout 30s --timeout 5m --retries 5 --retry-sleep 30s \
+        --immutable --transfers 2 --contimeout 30s --timeout 5m --retries 5 --retries-sleep 30s \
         --protondrive-replace-existing-draft=true \
         --stats-one-line --log-level INFO
       # `check --one-way` takes a DIRECTORY as the destination, not the full object path - the first
