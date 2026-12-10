@@ -48,6 +48,7 @@ let
     "eap650.internal" = "192.168.10.2";
     "omada-controller.internal" = "192.168.10.60";
     "admin-laptop.internal" = "192.168.20.50";
+    "realms.lan" = "192.168.10.85";   # Jiffley Realms game server (LAN/NetBird only, no public record)
   };
 in {
   services.unbound = {
