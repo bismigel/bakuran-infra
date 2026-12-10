@@ -69,6 +69,19 @@ resource "opnsense_unbound_host_override" "llm_lan" {
   description = "LiteLLM HTTPS gateway on malunggay-ai (https://llm.lan/v1)"
 }
 
+# Jiffley Realms, the game server on malunggay-ai (.85). LAN only: no public record, no certificate - the owner plays
+# from the LAN (or over the NetBird mesh) and the name exists so a HANDOFF can say `realms.lan:8099` instead of an IP.
+# Revert = delete this block and apply; it touches nothing else.
+# MUST also exist in modules/dns-secondary.nix on .80 (the failover resolver on patola), or a client that gets that
+# resolver during a router restart resolves nothing - the same rule the llm.lan override above carries.
+resource "opnsense_unbound_host_override" "realms_lan" {
+  hostname    = "realms"
+  domain      = "lan"
+  rr          = "A"
+  server      = "192.168.10.85"
+  description = "Jiffley Realms game server on malunggay-ai (http://realms.lan:8099, LAN/NetBird only)"
+}
+
 resource "opnsense_unbound_host_override" "malunggay_ai_internal" {
   hostname    = "malunggay-ai"
   domain      = "internal"
