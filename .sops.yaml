@@ -7,6 +7,13 @@ keys:
   # activation on .83 - which is why deploy-rs could not deploy the staging host. Derived with
   # `ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key | ssh-to-age`.
   - &kamatis-mbp age1f7fdh43q2vv3rf0vgxtyngzt6p5ycrranvrspxrlt5wdjxvdzy5ssv6chs
+  # malunggay-ai (.85). Derived from the host's own key, not from ssh-keyscan alone
+  # (2026-12-12): `ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key | ssh-to-age` on the host
+  # returned the same ed25519 key the network served, so this anchor matches what
+  # sops-install-secrets will derive at activation. Re-check it the same way before a deploy if
+  # the host has ever been reinstalled — a regenerated host key is what broke .83's activation
+  # (2026-12-01).
+  - &malunggay-ai age1zck2qjv6kutpr4x5zwdnf6gknf7qm7fc08naayj3sjqhn5curguqtq9hxp
   # Admin age key stored at ~/.config/sops/age/homelab.txt (also in Bitwarden),
   # so secrets can be edited from nix-station without a host key.
   - &admin age1ehhdvs0pmvyf7lecwgwn2yleasdwzgs3a0au53teuz9u44tksp9s3jjvuy
@@ -31,4 +38,5 @@ creation_rules:
           - *sitaw-amd
           - *patola-thinkcentre
           - *kamatis-mbp
+          - *malunggay-ai
           - *admin
