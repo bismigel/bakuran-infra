@@ -96,7 +96,16 @@ let
     # the appdata archive at all: R2's newest appdata object was 2026-11-21 while the job had been
     # red since. It is removed rather than repointed at VictoriaMetrics: the TSDB is retention-
     # limited and reconstructible, and a 20 GiB nightly archive is a storage decision, not a fix.
-    dump_live duwende hermes   /opt/data      hermes
+    # hermes was removed from the estate (2026-12-14) and this line stayed behind - the SAME failure as the
+    # Prometheus line above: `kubectl exec deploy/hermes` returns NotFound, the dump counts as a failure, the
+    # guard below refuses to upload, and the appdata archive stops moving while every other dataset looks fine.
+    # Measured consequence: R2's newest appdata object was 133 h old (limit 36 h) and BackupArchiveStale was
+    # critical, while `homelab-backup.service` kept reporting success on its own datasets.
+    #
+    # Twice now is a pattern, not a slip: a workload that leaves the cluster must leave this list in the same
+    # change. The guard that would have caught it - each dump target's Deployment checked to exist - is worth
+    # adding; until it exists, the alert above is the backstop and it took 5.5 days to speak.
+    # dump_live duwende hermes   /opt/data      hermes
     # Immich — the DB must be dumped (never file-copied) and the photo library
     # lives on the server pod's upload volume.
     #
