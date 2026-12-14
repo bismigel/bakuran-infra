@@ -4,7 +4,7 @@ terraform {
     omada = {
       # explicit hostname: this provider is published to the Terraform registry, not the OpenTofu one
       source  = "registry.terraform.io/wncservices/omada"
-      version = "0.13.2" # latest as of 2026-11-01
+      version = "0.14.3" # latest as of 2026-11-01
     }
   }
   # Same R2 bucket as the OPNsense root, different key, so one credential reaches both.
