@@ -17,7 +17,8 @@
   imports = [
     ./disko.nix
     ./dev.nix
-  ];
+      ./../../modules/power-metrics.nix
+];
 
   nixpkgs.config.allowUnfree = true;
 
@@ -246,12 +247,18 @@
   # Bind 0.0.0.0 and wait for network-online.target: binding 192.168.10.85 directly raced
   # systemd-networkd on boot (`bind: cannot assign requested address`, start-limit-hit).
   # The firewall below restricts tcp/9100 strictly to Bakuran cluster nodes (.80-.82).
+  # `textfile` + the RAPL sampler (modules/power-metrics.nix) is what makes CPU package power a measured
+  # number here rather than a modelled one: measured 2026-12-15, this host had no power metric at all, and
+  # the estate-wide "cluster power" panel therefore described 3 of 4 k3s nodes. The collector itself cannot
+  # read RAPL (`energy_uj` is 0400 root, node-exporter runs as nobody), so the host writes a gauge.
   services.prometheus.exporters.node = {
     enable = true;
     listenAddress = "0.0.0.0";
     port = 9100;
-    enabledCollectors = [ "systemd" "nvme" ];
+    enabledCollectors = [ "systemd" "nvme" "textfile" ];
+    extraFlags = [ "--collector.textfile.directory=/var/lib/node-exporter/textfile" ];
   };
+  homelab.powerMetrics.enable = true;
   systemd.services.prometheus-node-exporter = {
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
