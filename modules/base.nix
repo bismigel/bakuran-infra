@@ -5,7 +5,15 @@ let
   alertSend = import ./lib/alert-send.nix { inherit pkgs; };
 in
 {
-  imports = [ ./cloudflared.nix ];
+  imports = [ ./cloudflared.nix ./power-metrics.nix ];
+
+  # CPU package power for the three k3s nodes, through the textfile collector the node-exporter DaemonSet
+  # already reads (/host/textfile -> /var/lib/node-exporter/textfile). Deliberately not `--collector.rapl`:
+  # the container is confined by the cri-containerd AppArmor profile, which denies
+  # /sys/devices/virtual/powercap/**, and node-exporter runs as 65534 while energy_uj is 0400 root - so the
+  # collector would publish nothing and look like it worked. Measured 2026-12-15: intel-rapl:0 exists on all
+  # four hosts, and the same sampler read 66.4 W on malunggay-ai.
+  homelab.powerMetrics.enable = true;
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
