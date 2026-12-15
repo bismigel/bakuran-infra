@@ -201,7 +201,11 @@
     default-kind = "nvidia.com/gpu"
   '';
 
+  # `sops-install-secrets` writes the bws token but does not create its directory, and a missing
+  # parent fails activation rather than the file write. (Declared below with the secret.)
   systemd.tmpfiles.rules = [
+    "d /home/labanos/.config 0755 labanos users -"
+    "d /home/labanos/.config/bws 0700 labanos users -"
     "d /mnt/models 0755 root root -"
     "d /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d 0755 root root -"
     "r /var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl - - - -"
@@ -362,6 +366,42 @@
     port = 51820;
     openFirewall = false;
   };
+
+  # ---- The Bitwarden Secrets Manager token ----------------------------------------------------
+  #
+  # Deliberately declared here rather than left as a hand copy (2026-12-12). Two facts made this a
+  # change and not a note:
+  #
+  #  1. Both hosts hold the *same* machine account (`pi-agent`, project `homelab-kube`, Can read
+  #     write over ~111 secrets), byte-identical. The owner chose to keep both (development happens
+  #     here), so this host must be one of two declared holders — not an unmanaged copy nobody can
+  #     account for. Revocation stays a single action in the Bitwarden UI either way.
+  #  2. It was hand-`scp`'d before this. A credential that only exists because someone copied it is
+  #     the same drift that left the router's heartbeat probe pointing at a renumbered address for
+  #     18 days (docs/records/2026-12-12-… in homelab-context). The Nix store is world-readable, so
+  #     it cannot be a string in a module: it comes from `secrets/homelab.yaml` through sops-nix, and
+  #     `sops-install-secrets` writes it 0400 to the path the agents already read.
+  #
+  # The file is written into the user's home on purpose: `bws` reads `$BWS_ACCESS_TOKEN` or its own
+  # profile, and every consumer here (four pi agent sessions) reads this exact path. A /run/secrets
+  # path would be tidier and is the better design for services; it is the wrong shape for an
+  # interactive credential, because it would have to be re-exported into each shell.
+  #
+  # Rotation: `bws` → machine account `pi-agent` → new access token, then
+  # `sops set --value-file secrets/homelab.yaml '["bws_access_token"]' <file>` and deploy. The
+  # workstation's copy is hand-managed (that host is not in this flake) and is audited by
+  # `check-bws-token-leak` in homelab-context, which greps agent transcripts, repos and logs for the
+  # value and reports file names only.
+  sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+  sops.defaultSopsFile = ../../secrets/homelab.yaml;
+  sops.secrets."bws_access_token" = {
+    path = "/home/labanos/.config/bws/access-token";
+    owner = "labanos";
+    group = "users";
+    mode = "0400";
+  };
+  # sops-install-secrets writes the file but does not create its directory; the directory is
+  # declared in the `systemd.tmpfiles.rules` block above, next to the k3s ones.
 
   # ---- Log retention & operator packages -------------------------------------------------------
   services.journald.settings.Journal = {

@@ -155,6 +155,26 @@
           sshPubKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH+soIiTQA3y96cqgaPluR9i9Z9qCdypdSfH/w0KiYrb labanos@bakuran";
         };
         modules = [
+          # sops-nix since 2026-12-12: the host holds the Bitwarden Secrets Manager token, and a
+          # hand-copied credential on a machine that reinstalls from Nix is the drift shape that left
+          # the router's dead-man's switch blind for 18 days. Declared, 0400, from
+          # `secrets/homelab.yaml`.
+          #
+          # The package pin needs one deviation from the other hosts. They pass the vendor copy as
+          # `callPackage "${sops-nix}/pkgs/sops-install-secrets" { vendorHash = …; }`, and that package
+          # takes its builder from `buildGo125Module` — which this host's channel (`nixpkgs-ai`,
+          # nixos-unstable) keeps only as a throwing alias: "Go 1.25 is end-of-life, and
+          # 'buildGo125Module' has been removed" (measured 2026-12-12 with `nix flake check --no-build`).
+          # Neither channel exposes a `sops-install-secrets` of its own, so the same source is built
+          # with the channel's current Go builder instead. Same source, same vendorHash, same binary
+          # on .80-.83; only the compiler that produced it differs.
+          ({ pkgs, ... }: {
+            sops.package = pkgs.callPackage "${sops-nix}/pkgs/sops-install-secrets" {
+              vendorHash = "sha256-SXOd+0yh0DQr3uLVQBdw07J9j5HNuFJSOajDul1B1qo=";
+              buildGo125Module = pkgs.buildGo126Module;
+            };
+          })
+          sops-nix.nixosModules.sops
           disko.nixosModules.disko
           ./hosts/malunggay-ai/default.nix
         ];
