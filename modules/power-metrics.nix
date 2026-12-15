@@ -50,14 +50,20 @@ let
       [ -n "$now" ] && [ -n "''${prev[$d]:-}" ] || continue
       # energy_uj wraps at max_energy_range_uj; a negative delta is a wrap, not a measurement.
       delta=$(( now - ''${prev[$d]} ))
-      [ "$delta" -lt 0 ] && continue
-      name=$(basename "$d")
-      watts=$(awk -v d="$delta" -v i="$interval" 'BEGIN{printf "%.2f", d/1000000/i}')
-      case "$name" in
-        intel-rapl:[0-9]*)        echo "node_cpu_package_power_watts{domain=\"package-''${name#intel-rapl:}\"} $watts" >> "$tmp" ;;
-        intel-rapl:[0-9]*:2)      echo "node_cpu_dram_power_watts{domain=\"dram\"} $watts" >> "$tmp" ;;
-      esac
       prev["$d"]="$now"
+      [ "$delta" -ge 0 ] || continue
+      # The domain names itself: package-0, core, uncore, dram, psys. Deriving these from the sysfs path is
+      # how the first version published `domain="package-0:0"` for the core subdomain - a label nobody can
+      # query and a number that means something else.
+      dom=$(cat "$d/name" 2>/dev/null || echo unknown)
+      watts=$(${pkgs.gawk}/bin/awk -v d="$delta" -v i="$interval" 'BEGIN{ if (i > 0) printf "%.2f", d/1000000/i }')
+      [ -n "$watts" ] || continue
+      case "$dom" in
+        package-*) echo "node_cpu_package_power_watts{domain=\"$dom\"} $watts" >> "$tmp" ;;
+        dram)      echo "node_cpu_dram_power_watts{domain=\"$dom\"} $watts" >> "$tmp" ;;
+        core|uncore) echo "node_cpu_component_power_watts{component=\"$dom\"} $watts" >> "$tmp" ;;
+        *)         : ;;
+      esac
     done
     if [ -s "$tmp" ]; then
       chmod 0644 "$tmp"
@@ -93,6 +99,11 @@ in
       after = [ "node-exporter.service" "prometheus-node-exporter.service" ];
       serviceConfig = {
         ExecStart = sampler;
+        # Measured 2026-12-15: without this the unit ran with a PATH that has no awk, printed
+        # "awk: command not found" once per sample, and left the previous (empty) textfile in place - a
+        # sampler that looks active and publishes nothing. gawk is referenced absolutely too, so this is
+        # belt and braces rather than the only guard.
+        path = [ pkgs.coreutils pkgs.gawk ];
         Restart = "always";
         RestartSec = 5;
         # Reads /sys only; no network, no writes outside its own textfile.
