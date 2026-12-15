@@ -25,10 +25,16 @@ let
     #   - the archive is validated on the HOST (`tar tzf`, GNU tar from the service PATH) before it counts as ok.
     #     The tar inside the pod is BusyBox 1.37, which rejects GNU's `--warning=no-file-changed`, so tolerating a
     #     non-zero exit inside the container is not an option - validating the product here is.
-    # How long one `kubectl exec` dump may take. 15 min is generous for the largest single target measured so far
-# (jellyfin 556M, ~2 min); it exists so a stalled stream FAILS and retries instead of hanging the run, which is
-# what happened on 2026-12-15.
-DUMP_TIMEOUT=''${DUMP_TIMEOUT:-900}
+    # How long one `kubectl exec` dump may take. This is a NO-PROGRESS ceiling, not a throughput budget.
+#
+# Measured 2026-12-15 while proving the appdata backup: the exec proxy moves ~1.2 MiB/s, grafana's 221 MiB took ~3 min,
+# and forgejo's /data minus the package registry is ~3 GiB - roughly 45 minutes on its own. A first attempt at 900 s
+# would have killed a HEALTHY transfer and turned a working backup into a nightly failure, which is worse than the
+# hang it was meant to catch. 7200 s keeps the "something is stuck" guard (nothing legitimately pauses for two hours)
+# without becoming a size limit that the biggest target fails by construction.
+#
+# The real lever if this ever needs to be faster is the target list (what forgejo must keep), not this number.
+DUMP_TIMEOUT=''${DUMP_TIMEOUT:-7200}
 
 dump() {
       local ns=$1 dep=$2 path=$3 name=$4; shift 4
@@ -50,7 +56,7 @@ dump() {
         # futex_wait for 14 minutes with no output, so the whole run blocked BEFORE the upload - the same
         # symptom as a broken dump (BackupArchiveStale), with a different cause. A bounded attempt fails, the
         # archive validation fails with it, and attempt 2 starts clean.
-        timeout "''${DUMP_TIMEOUT:-900}" $K -n "$ns" exec "deploy/$dep" -- sh -c "cd '$path' && tar czf - $excl ." > "$w/$name.tgz" 2>"$w/$name.err" || true
+        timeout "''${DUMP_TIMEOUT:-7200}" $K -n "$ns" exec "deploy/$dep" -- sh -c "cd '$path' && tar czf - $excl ." > "$w/$name.tgz" 2>"$w/$name.err" || true
         tar tzf "$w/$name.tgz" >/dev/null 2>&1 && break
         echo "  $name attempt $attempt failed: $(tail -1 "$w/$name.err" 2>/dev/null | cut -c1-160)"
         rm -f "$w/$name.tgz"
@@ -71,7 +77,7 @@ dump() {
         # the archive stable. A tar warning can return non-zero even when the
         # stream is usable, so validate the archive before deciding it failed.
         for attempt in 1 2; do
-          timeout "''${DUMP_TIMEOUT:-900}" $K -n "$1" exec "deploy/$2" -- sh -c "cd '$3' && tar czf - --warning=no-file-changed --exclude='./cache' --exclude='*.sock' ." > "$w/$4.tgz" 2>"$w/$4.err" || true
+          timeout "''${DUMP_TIMEOUT:-7200}" $K -n "$1" exec "deploy/$2" -- sh -c "cd '$3' && tar czf - --warning=no-file-changed --exclude='./cache' --exclude='*.sock' ." > "$w/$4.tgz" 2>"$w/$4.err" || true
           if tar tzf "$w/$4.tgz" >/dev/null 2>&1; then
             echo "  $4 ok (live, $(du -h "$w/$4.tgz" | cut -f1))"
             return 0
