@@ -13,6 +13,8 @@ locals {
   mgmt_net    = "192.168.10.0/24"
   clients_net = "192.168.20.0/24"
   admin_ip    = "192.168.20.50"
+  # Kea reservation `personal_pc` (MAC d8:80:83:c0:7c:d3, project kea.tf); the owner's gaming PC.
+  gaming_pc_ip = "192.168.20.51"
 }
 
 resource "opnsense_firewall_filter_rule" "clients_admin_to_mgmt" {
@@ -94,10 +96,29 @@ resource "opnsense_firewall_filter_rule" "clients_malunggay_ai" {
   destination_port = "443"
 }
 
+# Jiffley Realms game server on malunggay-ai (.85): HTTP + WebSocket on the same port 8099, LAN only,
+# NOT forwarded on the WAN. Added 2026-12-18 (jiffleyrealms orchestrator): the owner plays from the
+# personal gaming PC, which Kea reserves 192.168.20.51 for (`personal_pc`). Before this rule the clients
+# VLAN block dropped it; the admin laptop (.20.50) already passed via `clients_admin_to_mgmt` and the
+# host firewall on .85 listed only `.20.50`, so both halves are now open for exactly `.20.51:8099`.
+# Same narrow pattern as Jellyfin (VIP:8096) and the AI gateway (.85:443): one host, one port.
+resource "opnsense_firewall_filter_rule" "clients_jiffley" {
+  interface        = ["opt1"]
+  description      = "clients: Jiffley Realms on malunggay-ai (TCP 8099 only, gaming PC)"
+  sequence         = 5
+  action           = "pass"
+  direction        = "in"
+  protocol         = "TCP"
+  ip_protocol      = "inet"
+  source_net       = local.gaming_pc_ip
+  destination_net  = "192.168.10.85"
+  destination_port = "8099"
+}
+
 resource "opnsense_firewall_filter_rule" "clients_block_mgmt" {
   interface       = ["opt1"]
   description     = "clients: everything else is blocked from 192.168.10.0/24"
-  sequence        = 5
+  sequence        = 6
   action          = "block"
   direction       = "in"
   protocol        = "any"
@@ -110,7 +131,7 @@ resource "opnsense_firewall_filter_rule" "clients_block_mgmt" {
 resource "opnsense_firewall_filter_rule" "clients_to_wan" {
   interface       = ["opt1"]
   description     = "clients: internet access (routed out via the default gateway)"
-  sequence        = 6
+  sequence        = 7
   action          = "pass"
   direction       = "in"
   protocol        = "any"
