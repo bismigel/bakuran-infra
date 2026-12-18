@@ -315,12 +315,16 @@
       #   * .20.51 is the personal-pc / gaming PC Kea RESERVATION (d8:80:83:c0:7c:d3), added 2026-12-18 with the
       #     matching `clients_jiffley` rule in opentofu/opnsense/firewall-clients.tf - the owner plays from the
       #     gaming PC, which the router's clients VLAN block and this firewall both refused before.
+      #   * .10.86 is the wired-LAN PC (Kalachuchi-PC, same /24 as .85 so no router rule is involved), added
+      #     2026-12-18 after a diagnosis: it could reach 22/80/443 and not 8099, because this allowlist had never
+      #     included the LAN subnet and the chain ends in DROP (so the packet was filtered, no RST).
       #   * nb-lab is the NetBird mesh, so the same game is reachable while roaming without a port forward, and the
       #     traffic is WireGuard-encrypted.
       # NOT opened to 192.168.20.0/24: that VLAN carries every Wi-Fi client in the house (phones, TVs, IoT, guests) and
       # the server's prototype join is ID-based. The shared token is the first control, this rule is the second.
       iptables -I nixos-fw 1 -p tcp -s 192.168.20.50 --dport 8099 -j nixos-fw-accept
       iptables -I nixos-fw 1 -p tcp -s 192.168.20.51 --dport 8099 -j nixos-fw-accept
+      iptables -I nixos-fw 1 -p tcp -s 192.168.10.86 --dport 8099 -j nixos-fw-accept
       iptables -I nixos-fw 1 -i nb-lab -p tcp --dport 8099 -j nixos-fw-accept
     '';
     extraStopCommands = ''
@@ -337,6 +341,7 @@
       iptables -D nixos-fw -p tcp -s 192.168.20.50 --dport 22 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.20.50 --dport 8099 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.20.51 --dport 8099 -j nixos-fw-accept 2>/dev/null || true
+      iptables -D nixos-fw -p tcp -s 192.168.10.86 --dport 8099 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -i nb-lab -p tcp --dport 8099 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -i nb-lab -p tcp --dport 22 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -i nb-lab -p tcp --dport 443 -j nixos-fw-accept 2>/dev/null || true
