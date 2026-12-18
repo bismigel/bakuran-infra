@@ -283,7 +283,11 @@
       iptables -I nixos-fw 1 -p tcp -s 192.168.10.0/24 --dport 443 -j nixos-fw-accept
       iptables -I nixos-fw 1 -p tcp -s 192.168.20.0/24 --dport 443 -j nixos-fw-accept
 
-      # k3s API (:6443): Bakuran ArgoCD (.82), admin laptop Wi-Fi (.20.50), wired admin (.150, .245).
+      # k3s API (:6443): Bakuran cluster nodes (.80-.82, so the ArgoCD application controller can
+      # reach this cluster whichever node it is scheduled on), admin laptop Wi-Fi (.20.50), wired
+      # admin (.150, .245).
+      iptables -I nixos-fw 1 -p tcp -s 192.168.10.80 --dport 6443 -j nixos-fw-accept
+      iptables -I nixos-fw 1 -p tcp -s 192.168.10.81 --dport 6443 -j nixos-fw-accept
       iptables -I nixos-fw 1 -p tcp -s 192.168.10.82 --dport 6443 -j nixos-fw-accept
       iptables -I nixos-fw 1 -p tcp -s 192.168.20.50 --dport 6443 -j nixos-fw-accept
       iptables -I nixos-fw 1 -p tcp -s 192.168.10.150 --dport 6443 -j nixos-fw-accept
@@ -318,6 +322,8 @@
     extraStopCommands = ''
       iptables -D nixos-fw -p tcp -s 192.168.10.0/24 --dport 443 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.20.0/24 --dport 443 -j nixos-fw-accept 2>/dev/null || true
+      iptables -D nixos-fw -p tcp -s 192.168.10.80 --dport 6443 -j nixos-fw-accept 2>/dev/null || true
+      iptables -D nixos-fw -p tcp -s 192.168.10.81 --dport 6443 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.10.82 --dport 6443 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.20.50 --dport 6443 -j nixos-fw-accept 2>/dev/null || true
       iptables -D nixos-fw -p tcp -s 192.168.10.150 --dport 6443 -j nixos-fw-accept 2>/dev/null || true
