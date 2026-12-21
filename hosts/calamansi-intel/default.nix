@@ -203,6 +203,29 @@
     owner = "root";
     mode = "0400";
   };
+  # /var/cache/jellyfin/transcodes held 15 GiB / 4,701 stale HLS segments by 2026-12-21 (oldest two
+  # days old): Jellyfin deletes a transcode's files when playback ends, but a crashed/killed ffmpeg
+  # leaves them forever. Sweep hourly, removing files untouched for 6 h - active playback keeps
+  # rewriting segments, and 6 h tolerates a paused stream.
+  systemd.services.clean-jellyfin-transcodes = {
+    description = "Purge stale Jellyfin transcode segments";
+    serviceConfig.Type = "oneshot";
+    path = [ pkgs.findutils ];
+    script = ''
+      set -eu
+      [ -d /var/cache/jellyfin/transcodes ] || exit 0
+      find /var/cache/jellyfin/transcodes -mindepth 1 -type f -mmin +360 -delete
+      find /var/cache/jellyfin/transcodes -mindepth 1 -type d -empty -delete
+    '';
+  };
+  systemd.timers.clean-jellyfin-transcodes = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "hourly";
+      Persistent = true;
+      RandomizedDelaySec = "5min";
+    };
+  };
   systemd.tmpfiles.rules = [
     "d /root/.cloudflared 0700 root root -"
     # Jellyfin transcode temp — local disk, NOT the mergerfs/NFS pool.
@@ -337,6 +360,13 @@
       "kube-reserved=cpu=250m,memory=512Mi"
       "--kubelet-arg"
       "eviction-hard=memory.available<300Mi,nodefs.available<10%,imagefs.available<10%"
+      # Kubelet image GC: default high=85% is too close to full on a 98G root (the image store holds
+      # 45G on .81 by 2026-12-21, 119 images of which 88 are <none>/old builds). Lower the high water
+      # mark so unused images are collected at 70% instead of waiting until the root is nearly wedged.
+      "--kubelet-arg"
+      "image-gc-high-threshold=70"
+      "--kubelet-arg"
+      "image-gc-low-threshold=60"
       # Edge lock: NodePorts only on loopback, so only the local cloudflared
       # connector (-> 127.0.0.1:32080) can reach them; LAN clients cannot
       # bypass Cloudflare Access via NodePorts.

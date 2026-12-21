@@ -122,6 +122,13 @@
       "kube-reserved=cpu=250m,memory=512Mi"
       "--kubelet-arg"
       "eviction-hard=memory.available<300Mi,nodefs.available<10%,imagefs.available<10%"
+      # Kubelet image GC: default high=85% is too close to full on a 98G root (the image store holds
+      # 45G on .81 by 2026-12-21, 119 images of which 88 are <none>/old builds). Lower the high water
+      # mark so unused images are collected at 70% instead of waiting until the root is nearly wedged.
+      "--kubelet-arg"
+      "image-gc-high-threshold=70"
+      "--kubelet-arg"
+      "image-gc-low-threshold=60"
       # Edge lock: NodePorts only on loopback, so only a local cloudflared
       # connector can reach them; LAN clients cannot bypass Cloudflare Access.
       "--kube-proxy-arg"
