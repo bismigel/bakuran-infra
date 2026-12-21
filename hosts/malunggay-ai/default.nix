@@ -443,5 +443,53 @@
     e2fsprogs
   ];
 
+  # ---- /tmp build-temp sweeper --------------------------------------------------------------------
+  # `nix develop` / `nix shell` give every invocation a private TMPDIR at /tmp/nix-shell.XXXXXX and
+  # never remove it. On 2026-12-21 3,252 of them held 15 GiB of Go build caches and took / to 88%
+  # (the same incident filled /mnt/dev/orchestra/sandbox-home on the other side). This hourly
+  # timer sweeps stale nix-shell.* (older than 15 min), go-build* and guards-go-* dirs that NO live
+  # process still references - its cwd, an open fd, or TMPDIR in its environment (a command run by
+  # `nix develop -c ...` keeps its cwd in the project, not the temp dir, so TMPDIR is what names it).
+  # Declared here so the host owns it and nobody has to remember to run a cleanup by hand.
+  systemd.services."clean-tmp-build-temps" = {
+    description = "sweep stale nix-shell/go-build temp dirs from /tmp";
+    serviceConfig = {
+      Type = "oneshot";
+      User = "root";
+    };
+    path = [ pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnused pkgs.procps ];
+    script = ''
+      set -eu
+      live=$(mktemp)
+      trap 'rm -f "$live"' EXIT
+      # one pass over /proc: first path component under /tmp for cwd/fd/TMPDIR of every process
+      {
+        for p in /proc/[0-9]*; do
+          readlink "$p/cwd" 2>/dev/null | sed -n 's|^/tmp/\([^/]*\).*|\1|p' || true
+          tr '\0' '\n' < "$p/environ" 2>/dev/null | sed -n 's|^TMPDIR=/tmp/\([^/]*\).*|\1|p' || true
+          ls -l "$p/fd" 2>/dev/null | sed -n 's|.* -> /tmp/\([^/]*\).*|\1|p' || true
+        done | grep -E '^(nix-shell|go-build|guards-go)[.-][A-Za-z0-9]+$' | sort -u || true
+      } > "$live"
+
+      for d in /tmp/nix-shell.* /tmp/go-build* /tmp/guards-go-*; do
+        [ -d "$d" ] || continue
+        name=''${d#/tmp/}
+        if grep -qxF "$name" "$live"; then continue; fi
+        # be kind to a nix command that has just started and not yet put TMPDIR in its env
+        if [ -n "$(find "$d" -maxdepth 0 -mmin +15 2>/dev/null)" ]; then
+          rm -rf -- "$d"
+        fi
+      done
+    '';
+  };
+  systemd.timers."clean-tmp-build-temps" = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "hourly";
+      Persistent = true;
+      RandomizedDelaySec = "5min";
+    };
+  };
+
   system.stateVersion = "25.11";
 }
