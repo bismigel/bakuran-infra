@@ -194,6 +194,14 @@ in
     };
 
     security.auditd.enable = true;
+    # auditd logged 3.4 GiB into ONE /var/log/audit/audit.log on .81 by 2026-12-21: NixOS wrote only the
+    # three overridden keys, so auditd kept its compiled defaults and never rotated. Bound it at
+    # 50 MiB x 4 files = 200 MiB; rotate keeps the previous three for "who did what".
+    security.auditd.settings = {
+      max_log_file = 50;
+      max_log_file_action = "ROTATE";
+      num_logs = 4;
+    };
     security.apparmor.enable = true;
     # enable = true turns the LSM on and loads NOTHING, which is worse than it
     # sounds: it looks like confinement until you count the profiles. Verified
