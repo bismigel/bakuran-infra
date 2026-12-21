@@ -103,7 +103,7 @@
       '';
     };
 
-    services.k3s.package = unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.k3s;
+    services.k3s.package = unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.k3s_1_37;
 
     environment.systemPackages = with pkgs; [
     k3s

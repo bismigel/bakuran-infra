@@ -217,6 +217,7 @@
     enable = true;
     role = "server";
     clusterInit = false;
+    package = pkgs.k3s_1_37;
     extraFlags = toString [
       "--node-ip=192.168.10.85"
       "--advertise-address=192.168.10.85"
