@@ -39,6 +39,7 @@ let
   internalNames = {
     "jellyfin.lan" = "192.168.10.84";
     "llm.lan" = "192.168.10.85";
+    "chat.lan" = "192.168.10.85";   # Open WebUI voice chat (open-webui.yaml in bakuran-gitops)
     "gaming.lan" = "192.168.10.86";
     "patola-thinkcentre.internal" = "192.168.10.80";
     "calamansi-intel.internal" = "192.168.10.81";
