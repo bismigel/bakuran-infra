@@ -76,7 +76,7 @@
           modules = [
             ({ pkgs, ... }: {
               sops.package = pkgs.callPackage "${sops-nix}/pkgs/sops-install-secrets" {
-                vendorHash = "sha256-SXOd+0yh0DQr3uLVQBdw07J9j5HNuFJSOajDul1B1qo=";
+                vendorHash = "sha256-5cItEpjESOn7kd9el/zGVx5BlNSaO/ebwuO2le4iuHs=";
               };
             })
             sops-nix.nixosModules.sops
@@ -97,7 +97,7 @@
           modules = [
             ({ pkgs, ... }: {
               sops.package = pkgs.callPackage "${sops-nix}/pkgs/sops-install-secrets" {
-                vendorHash = "sha256-SXOd+0yh0DQr3uLVQBdw07J9j5HNuFJSOajDul1B1qo=";
+                vendorHash = "sha256-5cItEpjESOn7kd9el/zGVx5BlNSaO/ebwuO2le4iuHs=";
               };
             })
             sops-nix.nixosModules.sops
@@ -118,7 +118,7 @@
           modules = [
             ({ pkgs, ... }: {
               sops.package = pkgs.callPackage "${sops-nix}/pkgs/sops-install-secrets" {
-                vendorHash = "sha256-SXOd+0yh0DQr3uLVQBdw07J9j5HNuFJSOajDul1B1qo=";
+                vendorHash = "sha256-5cItEpjESOn7kd9el/zGVx5BlNSaO/ebwuO2le4iuHs=";
               };
             })
             sops-nix.nixosModules.sops
@@ -138,7 +138,7 @@
         modules = [
           ({ pkgs, ... }: {
             sops.package = pkgs.callPackage "${sops-nix}/pkgs/sops-install-secrets" {
-              vendorHash = "sha256-SXOd+0yh0DQr3uLVQBdw07J9j5HNuFJSOajDul1B1qo=";
+              vendorHash = "sha256-5cItEpjESOn7kd9el/zGVx5BlNSaO/ebwuO2le4iuHs=";
             };
           })
           sops-nix.nixosModules.sops
@@ -170,7 +170,7 @@
           # on .80-.83; only the compiler that produced it differs.
           ({ pkgs, ... }: {
             sops.package = pkgs.callPackage "${sops-nix}/pkgs/sops-install-secrets" {
-              vendorHash = "sha256-SXOd+0yh0DQr3uLVQBdw07J9j5HNuFJSOajDul1B1qo=";
+              vendorHash = "sha256-5cItEpjESOn7kd9el/zGVx5BlNSaO/ebwuO2le4iuHs=";
             };
           })
           sops-nix.nixosModules.sops
