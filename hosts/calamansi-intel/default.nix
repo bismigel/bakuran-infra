@@ -297,6 +297,10 @@
     serverAddr = "https://192.168.10.82:6443";
     tokenFile = config.sops.secrets."k3s_cluster_token".path;
     extraFlags = toString [
+      # k3s 1.37 bundles Gateway API CRDs as a dedicated chart; the NixOS 1.37.3 build does not
+      # carry gateway-api-crd-1.7.1.tgz, so helm-install-gateway-api-crd loops on 404. We do not
+      # use Gateway API CRDs; disable the addon declaratively.
+      "--disable=gateway-api-crd"
       # PIN the node's identity to the LAN address. k3s otherwise auto-detects it
       # from the default route, and this node's default route is the tunnel - so on
       # a boot where the tunnel came up first, k3s named itself 10.2.0.2 and etcd

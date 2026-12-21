@@ -219,6 +219,10 @@
     clusterInit = false;
     package = pkgs.k3s_1_37;
     extraFlags = toString [
+      # k3s 1.37 bundles Gateway API CRDs as a dedicated chart; the NixOS 1.37.3 build does not
+      # carry gateway-api-crd-1.7.1.tgz, so helm-install-gateway-api-crd loops on 404. We do not
+      # use Gateway API CRDs; disable the addon declaratively.
+      "--disable=gateway-api-crd"
       "--node-ip=192.168.10.85"
       "--advertise-address=192.168.10.85"
       "--disable=traefik"
