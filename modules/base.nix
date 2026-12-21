@@ -15,6 +15,10 @@ in
   # four hosts, and the same sampler read 66.4 W on malunggay-ai.
   homelab.powerMetrics.enable = true;
 
+  # Follow the latest mainline kernel (7.3.10 in nixpkgs 26.11), not the 26.11 default
+  # LTS 6.18.70. The three prod metal hosts boot 7.3.x; malunggay-ai already sets this.
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
