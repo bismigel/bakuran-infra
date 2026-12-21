@@ -74,6 +74,16 @@ resource "opnsense_unbound_host_override" "llm_lan" {
 # Revert = delete this block and apply; it touches nothing else.
 # MUST also exist in modules/dns-secondary.nix on .80 (the failover resolver on patola), or a client that gets that
 # resolver during a router restart resolves nothing - the same rule the llm.lan override above carries.
+# Open WebUI voice-capable chat app on malunggay-ai (.85) - same host as llm.lan; its own hostname because
+# Open WebUI cannot run under a subpath. MUST also exist in modules/dns-secondary.nix on .80.
+resource "opnsense_unbound_host_override" "chat_lan" {
+  hostname    = "chat"
+  domain      = "lan"
+  rr          = "A"
+  server      = "192.168.10.85"
+  description = "Open WebUI voice chat on malunggay-ai (https://chat.lan)"
+}
+
 resource "opnsense_unbound_host_override" "realms_lan" {
   hostname    = "realms"
   domain      = "lan"
