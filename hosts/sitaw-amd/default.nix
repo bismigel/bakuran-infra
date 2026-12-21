@@ -68,6 +68,10 @@
     serverAddr = "https://192.168.10.80:6443";
     tokenFile = config.sops.secrets."k3s_cluster_token".path;
     extraFlags = toString [
+      # k3s 1.37 bundles Gateway API CRDs as a dedicated chart; the NixOS 1.37.3 build does not
+      # carry gateway-api-crd-1.7.1.tgz, so helm-install-gateway-api-crd loops on 404. We do not
+      # use Gateway API CRDs; disable the addon declaratively.
+      "--disable=gateway-api-crd"
       # The API VIP (kube-vip, gitops manifests/base/monitoring/kube-vip.yaml) has to be
       # in the serving certificate or clients get a TLS name error.
       # Secrets are encrypted at rest (story 10.1). Without this every Secret is stored as plaintext JSON in
