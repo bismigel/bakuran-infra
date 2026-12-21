@@ -199,10 +199,11 @@
       "192.168.10.81" = [ "calamansi-intel" ];
       "192.168.10.82" = [ "sitaw-amd" ];
     };
-    services.resolved.llmnr = "false";
-    services.resolved.extraConfig = ''
-      MulticastDNS=no
-    '';
+    # NixOS 26.11 removed `services.resolved.extraConfig` and renamed `resolved.llmnr`; declare both as data.
+    services.resolved.settings.Resolve = {
+      LLMNR = "no";
+      MulticastDNS = "no";
+    };
 
   # NOTE: the WireGuard/VPN interface lives in the *host* config (calamansi-intel
   # only) and takes its key from SOPS — not here.

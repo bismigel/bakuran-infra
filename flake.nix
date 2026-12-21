@@ -2,7 +2,7 @@
   description = "Bakuran SOSYAL - NixOS k3s cluster";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Dedicated bleeding-edge channel for malunggay-ai (.85) so `nix flake update nixpkgs-ai`
     # advances its kernel, NVIDIA open driver, CDI toolkit, and k3s without touching .80/.81/.82.
@@ -11,7 +11,7 @@
     disko.inputs.nixpkgs.follows = "nixpkgs";
     deploy-rs.url = "github:serokell/deploy-rs";
     deploy-rs.inputs.nixpkgs.follows = "nixpkgs";
-    sops-nix.url = "github:Mic92/sops-nix/49087bdf94a2";
+    sops-nix.url = "github:Mic92/sops-nix/031cadb3ecf121a36c6808fd920bc7475e4215e7";
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -171,7 +171,6 @@
           ({ pkgs, ... }: {
             sops.package = pkgs.callPackage "${sops-nix}/pkgs/sops-install-secrets" {
               vendorHash = "sha256-SXOd+0yh0DQr3uLVQBdw07J9j5HNuFJSOajDul1B1qo=";
-              buildGo125Module = pkgs.buildGo126Module;
             };
           })
           sops-nix.nixosModules.sops
