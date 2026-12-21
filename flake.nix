@@ -193,7 +193,7 @@
           # while `systemctl is-active k3s` said "activating", and the node recovered by itself 90 s later.
           #
           # 300 s is a ceiling, not a target: a normal deploy still confirms in seconds.
-          confirmTimeout = 300;
+          confirmTimeout = 900;
           profiles.system = {
             user = "root";
             path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.calamansi-intel;
@@ -201,6 +201,7 @@
         };
         sitaw-amd = {
           hostname = "192.168.10.82";
+          confirmTimeout = 900;
           profiles.system = {
             user = "root";
             path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.sitaw-amd;
@@ -208,6 +209,7 @@
         };
       patola-thinkcentre = {
         hostname = "192.168.10.80";
+        confirmTimeout = 900;
         profiles.system = {
           user = "root";
           path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.patola-thinkcentre;
@@ -222,7 +224,7 @@
         };
         malunggay-ai = {
           hostname = "192.168.10.85";
-          confirmTimeout = 300;
+          confirmTimeout = 900;
           profiles.system = {
             user = "root";
             path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.malunggay-ai;
