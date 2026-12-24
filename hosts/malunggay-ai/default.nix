@@ -496,5 +496,17 @@
     };
   };
 
+  # ---- Weekly nix store GC ----------------------------------------------------------------------
+  # 2026-12-24: / (98G ext4) hit ENOSPC because the nix store had grown to ~50G with 19,789 dead
+  # paths (~33.6 GiB of garbage) and nothing collected them automatically. A manual
+  # `nix-collect-garbage` recovered it (34G used / 60G free). NixOS's built-in `nix.gc` timer is
+  # the host-owned fix, mirroring `clean-tmp-build-temps` above: `--delete-older-than 30d` keeps
+  # anything a recent build might still be touching and only removes paths unreferenced for a month.
+  nix.gc = {
+    automatic = true;
+    dates = [ "weekly" ];
+    options = "--delete-older-than 30d";
+  };
+
   system.stateVersion = "25.11";
 }
