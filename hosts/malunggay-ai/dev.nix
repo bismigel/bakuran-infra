@@ -199,6 +199,11 @@
     description = "Headless Herdr terminal workspace server";
     wantedBy = [ "default.target" ];
     unitConfig.ConditionUser = "labanos";
+    # /mnt/dev is a loop image under /mnt/models mounted by the system manager.
+    # The lingering user manager starts herdr-server before that mount exists at
+    # boot, so every saved pane failed to restore ("Saved directory is
+    # unavailable"). RequiresMountsFor orders against the mount unit when visible;
+    # the ExecStartPre loop keeps waiting if the user manager started first.
     path = with pkgs; [
       bashInteractive
       coreutils
@@ -224,6 +229,15 @@
     ];
     serviceConfig = {
       Slice = "dev-herdr.slice";
+      RequiresMountsFor = [ "/mnt/dev" ];
+      ExecStartPre = pkgs.writeShellScript "wait-mnt-dev" ''
+        for _ in $(seq 1 120); do
+          grep -q ' /mnt/dev ' /proc/self/mountinfo && exit 0
+          sleep 1
+        done
+        echo "timed out waiting for /mnt/dev to mount" >&2
+        exit 1
+      '';
       ExecStart = "${pkgs.herdr}/bin/herdr server";
       Restart = "on-failure";
       RestartSec = 3;
