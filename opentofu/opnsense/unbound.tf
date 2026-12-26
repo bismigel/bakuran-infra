@@ -113,6 +113,53 @@ resource "opnsense_unbound_host_override" "gaming_lan" {
   description = "External AMD GPU host (RX 7900 XTX Radiance lane, http://gaming.lan:8000/v1)"
 }
 
+# Internal lab names (NetBird-only services, `*.lab.bismigel.dev`). IP reservations:
+#   .89            Bakuran private ingress VIP (kube-vip LoadBalancer address)
+#   .85            malunggay-ai (llm, chat, vramsched-malunggay)
+#   .86            gaming PC
+#   .91-.94        reserved for future AI PC nodes
+# The wildcard points at the ingress VIP; explicit host overrides below win over it.
+# Kept in sync with modules/dns-secondary.nix on .80.
+resource "opnsense_unbound_host_override" "lab_wildcard" {
+  hostname    = "*"
+  domain      = "lab.bismigel.dev"
+  rr          = "A"
+  server      = "192.168.10.89"
+  description = "Wildcard for *.lab.bismigel.dev -> Bakuran private ingress VIP"
+}
+
+resource "opnsense_unbound_host_override" "llm_lab" {
+  hostname    = "llm"
+  domain      = "lab.bismigel.dev"
+  rr          = "A"
+  server      = "192.168.10.85"
+  description = "LiteLLM HTTPS gateway on malunggay-ai (https://llm.lab.bismigel.dev)"
+}
+
+resource "opnsense_unbound_host_override" "chat_lab" {
+  hostname    = "chat"
+  domain      = "lab.bismigel.dev"
+  rr          = "A"
+  server      = "192.168.10.85"
+  description = "Open WebUI chat on malunggay-ai (https://chat.lab.bismigel.dev)"
+}
+
+resource "opnsense_unbound_host_override" "vramsched_malunggay_lab" {
+  hostname    = "vramsched-malunggay"
+  domain      = "lab.bismigel.dev"
+  rr          = "A"
+  server      = "192.168.10.85"
+  description = "VRAM scheduler on malunggay-ai (https://vramsched-malunggay.lab.bismigel.dev)"
+}
+
+resource "opnsense_unbound_host_override" "gaming_lab" {
+  hostname    = "gaming"
+  domain      = "lab.bismigel.dev"
+  rr          = "A"
+  server      = "192.168.10.86"
+  description = "External AMD GPU gaming host (https://gaming.lab.bismigel.dev)"
+}
+
 
 # Unbound's general/advanced settings, adopted 2026-11-25. Values are what the router ran on that date,
 # imported with `-generate-config-out` and a no-change plan - not chosen afresh. `dnssec` moved here from

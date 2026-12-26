@@ -13,6 +13,7 @@
     # The second DNS resolver (story 4.8, ADR 0020 in homelab-context). On this host because it carries no stateful role,
     # unlike .82, which is already the estate's single point for the media pool.
     ../../modules/dns-secondary.nix
+    ../../modules/netbird-router.nix
     ./disko.nix
   ];
 
@@ -151,7 +152,7 @@
     # firewall allowed only 22/6443/4240/4244, so the VIP answered ICMP and timed out on TCP. The
     # cluster's own nodes masked this: their IPVS intercepts the VIP locally, so they returned 200
     # while every real client got nothing.
-    interfaces.eno1.allowedTCPPorts = [ 8096 ];
+    interfaces.eno1.allowedTCPPorts = [ 80 443 8096 ];
   };
 
   # SOPS: host key = age identity; k3s cluster token comes from Bitwarden-backed

@@ -13,6 +13,7 @@
     ../../modules/backup-proton.nix
     ../../modules/docs-verify.nix
     ../../modules/service-resilience.nix
+    ../../modules/netbird-router.nix
     ./disko.nix
   ];
 

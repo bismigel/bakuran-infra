@@ -21,7 +21,7 @@ let
   # 192.168.20.50, and the first version of this module accepted only the LAN — every query from it timed out).
   #
   # One list drives both the ACL and the firewall rule below, so they cannot drift apart.
-  clients = [ "192.168.10.0/24" "192.168.20.0/24" ];
+  clients = [ "192.168.10.0/24" "192.168.20.0/24" "100.64.0.0/10" ];
 
   # The internal names. This is the only part that has to exist in two places, and it is the reason story 4.8 was never a
   # one-liner: the router answers these from `host_entries.conf` (explicit overrides, plus `dhcpleases.conf` for names it
@@ -76,11 +76,27 @@ in {
       # `transparent`, matching the router's `local-zone: "internal" transparent`: names in `local-data` answer locally,
       # anything else still resolves upstream. A `static` zone here would answer NXDOMAIN for a name the router knows
       # better, which is a behaviour difference exactly when the router is the one that is down.
-      local-zone = [ "\"internal.\" transparent" "\"lan.\" transparent" ];
+      local-zone = [
+        "\"internal.\" transparent"
+        "\"lan.\" transparent"
+        "\"lab.bismigel.dev.\" redirect"
+        # DNS-01 ACME TXT queries must forward upstream rather than be swallowed by the redirect.
+        "\"_acme-challenge.lab.bismigel.dev.\" transparent"
+        "\"llm.lab.bismigel.dev.\" static"
+        "\"chat.lab.bismigel.dev.\" static"
+        "\"vramsched-malunggay.lab.bismigel.dev.\" static"
+        "\"gaming.lab.bismigel.dev.\" static"
+      ];
       # The quotes are required, not decorative: unbound takes the whole `name IN A addr` as one value and refuses an
       # unquoted one ("unknown keyword '192.168.10.80'"). The NixOS renderer does not add them, and `unbound-checkconf`
       # on the generated file is what caught it before this unit ever started on the host.
-      local-data = lib.mapAttrsToList (name: ip: "\"${name} IN A ${ip}\"") internalNames;
+      local-data = lib.mapAttrsToList (name: ip: "\"${name} IN A ${ip}\"") internalNames ++ [
+        "\"lab.bismigel.dev. IN A 192.168.10.89\""
+        "\"llm.lab.bismigel.dev. IN A 192.168.10.85\""
+        "\"chat.lab.bismigel.dev. IN A 192.168.10.85\""
+        "\"vramsched-malunggay.lab.bismigel.dev. IN A 192.168.10.85\""
+        "\"gaming.lab.bismigel.dev. IN A 192.168.10.86\""
+      ];
     };
   };
 
