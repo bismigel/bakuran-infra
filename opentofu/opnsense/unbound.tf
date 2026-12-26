@@ -120,12 +120,43 @@ resource "opnsense_unbound_host_override" "gaming_lan" {
 #   .91-.94        reserved for future AI PC nodes
 # The wildcard points at the ingress VIP; explicit host overrides below win over it.
 # Kept in sync with modules/dns-secondary.nix on .80.
-resource "opnsense_unbound_host_override" "lab_wildcard" {
-  hostname    = "*"
+# OPNsense Unbound rejects hostname="*" overrides when explicit overrides share the same domain
+# (tested 2026-12-26: Unbound stopped on reload until the wildcard override was removed).
+# Declare the 22 Bakuran internal hosts explicitly -> kube-vip ingress-nginx-admin VIP (.89).
+locals {
+  lab_bakuran_hosts = toset([
+    "auth",
+    "argocd",
+    "grafana",
+    "longhorn",
+    "argo",
+    "runbook",
+    "homepage",
+    "git",
+    "artifact",
+    "langfuse",
+    "vault",
+    "jellyfin",
+    "immich",
+    "audiobookshelf",
+    "kavita",
+    "sonarr",
+    "radarr",
+    "prowlarr",
+    "bazarr",
+    "qbittorrent",
+    "sabnzbd",
+    "lazylibrarian",
+  ])
+}
+
+resource "opnsense_unbound_host_override" "lab_bakuran" {
+  for_each    = local.lab_bakuran_hosts
+  hostname    = each.key
   domain      = "lab.bismigel.dev"
   rr          = "A"
   server      = "192.168.10.89"
-  description = "Wildcard for *.lab.bismigel.dev -> Bakuran private ingress VIP"
+  description = "${each.key}.lab.bismigel.dev -> Bakuran private ingress VIP"
 }
 
 resource "opnsense_unbound_host_override" "llm_lab" {
