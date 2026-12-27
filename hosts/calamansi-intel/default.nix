@@ -192,17 +192,6 @@
   # rule, and the rehearsal that proved the mechanism.
   bakuran.wireguard.election.enable = true;   # flipped in a manual window 2026-11-14, not by deploy-rs
 
-  # ---- Cloudflare tunnel (SECOND connector — edge HA) ----
-  # .82 runs one connector; this is the other. Cloudflare load-balances the
-  # tunnel across both, and each routes ingress-originated traffic to its LOCAL
-  # ingress (127.0.0.1:32080). So either box can serve the edge: if one node (or
-  # just its cloudflared) goes down, the tunnel stays up via the other.
-  # The tunnel is remote-managed, so this ingress map is a reference fallback.
-  sops.secrets."cloudflared_credentials" = {
-    path = "/root/.cloudflared/8dcc83bd-eb95-4c0d-8f71-b92a27d37649.json";
-    owner = "root";
-    mode = "0400";
-  };
   # /var/cache/jellyfin/transcodes held 15 GiB / 4,701 stale HLS segments by 2026-12-21 (oldest two
   # days old): Jellyfin deletes a transcode's files when playback ends, but a crashed/killed ffmpeg
   # leaves them forever. Sweep hourly, removing files untouched for 6 h - active playback keeps
@@ -227,43 +216,9 @@
     };
   };
   systemd.tmpfiles.rules = [
-    "d /root/.cloudflared 0700 root root -"
     # Jellyfin transcode temp — local disk, NOT the mergerfs/NFS pool.
     "d /var/cache/jellyfin 0777 root root -"
   ];
-  services.cloudflared = {
-    enable = true;
-    tunnels."8dcc83bd-eb95-4c0d-8f71-b92a27d37649" = {
-      credentialsFile = "/root/.cloudflared/8dcc83bd-eb95-4c0d-8f71-b92a27d37649.json";
-      default = "http_status:404";
-      ingress = {
-        "ciceley.cc" = "http://10.43.46.55:80";
-        "www.ciceley.cc" = "http://10.43.46.55:80";
-        # **ClusterIP, not a loopback NodePort** (2026-11-12, story 10.10). The tunnel used to target
-        # `127.0.0.1:32080`, which worked only because kube-proxy keeps NodePorts off the LAN with
-        # `nodeport-addresses=127.0.0.1/32`. That flag does not translate to Cilium (measured in a VM: NodePort answered
-        # 000 on loopback *and* node address under kube-proxy replacement), so the public edge would have gone dark the
-        # moment the datapath changed. A ClusterIP is reachable from the host under either datapath, and the address is
-        # pinned in bakuran-gitops' ingress values so it cannot drift.
-        "bismigel.dev" = "http://10.43.46.55:80";
-        "www.bismigel.dev" = "http://10.43.46.55:80";
-        "miguelarbis.dev" = "http://10.43.46.55:80";
-        "www.miguelarbis.dev" = "http://10.43.46.55:80";
-        "status.bismigel.dev" = "http://10.43.46.55:80";
-        "private.bismigel.dev" = "http://10.43.46.55:80";
-        "grafana.bismigel.dev" = "http://10.43.46.55:80";
-        "agent.bismigel.dev" = "http://10.43.46.55:80";
-        # media box service — reachable from either connector
-        # Loopback, like every other hostname in this map (2026-11-10).
-        # NodePorts are locked to 127.0.0.1/32 by `nodeport-addresses`, so a node IP here is an address the
-        # firewall refuses — which is exactly why jellyfin went dark this morning: the pod was fine, the VIP was
-        # fine, and the only broken hop was this line. Each connector talks to its own loopback, so either box can
-        # still serve the edge.
-        "jellyfin.bismigel.dev" = "http://127.0.0.1:30096";
-      };
-    };
-  };
-
   # Join sitaw-amd's embedded etcd as the third server (etcd quorum). This box
   # also runs the media stack, so it is NOT tainted. Token bootstrapped at
   # /etc/k3s-cluster-token; migrate to SOPS later.

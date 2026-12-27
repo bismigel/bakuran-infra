@@ -155,6 +155,33 @@
     interfaces.eno1.allowedTCPPorts = [ 80 443 8096 ];
   };
 
+  # ---- Cloudflare tunnel connector (direct WAN; moved from .81 2026-12-27) ----
+  # Two connectors give the edge HA (with .82) and each reaches the ingress ClusterIP over the LAN.
+  # .81 cannot hold one: its ProtonVPN killswitch routes all egress through proton0 (public IP
+  # 84.20.16.49), adding ~50-90ms and a QUIC reconnect path to the tunnel; Cloudflare balances
+  # across connectors, so the edge was bimodal. .80/.82 both exit direct (142.188.66.229).
+  # The tunnel is remote-managed, so this ingress map is only a reference fallback.
+  services.cloudflared = {
+    enable = true;
+    tunnels."8dcc83bd-eb95-4c0d-8f71-b92a27d37649" = {
+      credentialsFile = "/root/.cloudflared/8dcc83bd-eb95-4c0d-8f71-b92a27d37649.json";
+      default = "http_status:404";
+      ingress = {
+        "ciceley.cc" = "http://10.43.46.55:80";
+        "www.ciceley.cc" = "http://10.43.46.55:80";
+        "bismigel.dev" = "http://10.43.46.55:80";
+        "www.bismigel.dev" = "http://10.43.46.55:80";
+        "miguelarbis.dev" = "http://10.43.46.55:80";
+        "www.miguelarbis.dev" = "http://10.43.46.55:80";
+        "status.bismigel.dev" = "http://10.43.46.55:80";
+        "private.bismigel.dev" = "http://10.43.46.55:80";
+        "grafana.bismigel.dev" = "http://10.43.46.55:80";
+        "agent.bismigel.dev" = "http://10.43.46.55:80";
+        "jellyfin.bismigel.dev" = "http://127.0.0.1:30096";
+      };
+    };
+  };
+
   # SOPS: host key = age identity; k3s cluster token comes from Bitwarden-backed
   # SOPS (secrets/homelab.yaml) and decrypts on first boot.
   sops.defaultSopsFile = ../../secrets/homelab.yaml;
@@ -163,6 +190,14 @@
     owner = "root";
     mode = "0400";
   };
+  sops.secrets."cloudflared_credentials" = {
+    path = "/root/.cloudflared/8dcc83bd-eb95-4c0d-8f71-b92a27d37649.json";
+    owner = "root";
+    mode = "0400";
+  };
+  systemd.tmpfiles.rules = [
+    "d /root/.cloudflared 0700 root root -"
+  ];
 
   system.stateVersion = lib.mkForce "25.11";
 }
