@@ -23,6 +23,18 @@ resource "cloudflare_dns_record" "jiffley_shortlist" {
   comment = "Jiffley Shortlist (EasyShortlist), public site; /admin gated by Access"
 }
 
+# Realms, the public game hosted at realms.jiffley.com. Same tunnel as every other public host; WAF rules live in
+# waf_jiffley.tf.
+resource "cloudflare_dns_record" "jiffley_realms" {
+  zone_id = data.cloudflare_zone.jiffley.zone_id
+  name    = "realms.jiffley.com"
+  type    = "CNAME"
+  content = "8dcc83bd-eb95-4c0d-8f71-b92a27d37649.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+  comment = "Realms public game"
+}
+
 # Mail for jiffley.com: Proton custom domain (added to Proton 2026-11-28; the plan allows 3 domains, miguelarbis.dev is
 # the other one). Values from Proton's domain wizard, mirroring the miguelarbis.dev block because it is the same Proton
 # account and therefore the same MX/SPF/DMARC targets. Never proxied. The verification TXT stays: Proton re-checks it.
