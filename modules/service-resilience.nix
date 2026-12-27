@@ -25,29 +25,42 @@
 #
 # What this does NOT do: make a misconfigured service work. It only removes the
 # state where a service that *would* work is left dead because it tried too early.
-{ lib, ... }:
+#
+# 2026-12-27: the overrides are CONDITIONAL on the unit actually being declared.
+# This module used to set systemd.services.<name> unconditionally, which created a
+# ghost `cloudflared-tunnel-...service` (StartLimitIntervalSec only, no ExecStart)
+# on a host that no longer runs cloudflared (.81 after the connector moved to .80).
+# deploy-rs activation then failed (exit 4) trying to switch the old real unit to
+# the ghost. Attach the drop-in only when the service exists:
+#   - cloudflared tunnel service: only when services.cloudflared.enable
+#   - wireguard-proton0: only when networking.wireguard.interfaces.proton0 exists
+{ config, lib, ... }:
+let
+  hardening = {
+    unitConfig = {
+      # 0 = no rate limit. Without this, `StartLimitBurst` (default 5) in
+      # `StartLimitIntervalSec` (default 10 s) turns a burst of boot-time
+      # failures into a permanent one.
+      StartLimitIntervalSec = "0";
+    };
+    serviceConfig = {
+      Restart = "on-failure";
+      # Not 1s: a service failing because the gateway's ARP is not ready needs
+      # seconds, not milliseconds, and a tight loop hides the real cause in the
+      # journal while burning restarts.
+      RestartSec = "15s";
+      # A restart must not be considered a fresh "start" for the rate limiter.
+      StartLimitBurst = 0;
+    };
+  };
+in
 {
-  # Units are matched by name, so this covers whatever the host defines.
-  systemd.services = lib.genAttrs
-    [
-      "cloudflared-tunnel-8dcc83bd-eb95-4c0d-8f71-b92a27d37649"
-      "wireguard-proton0"
-    ]
-    (_: {
-      unitConfig = {
-        # 0 = no rate limit. Without this, `StartLimitBurst` (default 5) in
-        # `StartLimitIntervalSec` (default 10 s) turns a burst of boot-time
-        # failures into a permanent one.
-        StartLimitIntervalSec = "0";
-      };
-      serviceConfig = {
-        Restart = "on-failure";
-        # Not 1s: a service failing because the gateway's ARP is not ready needs
-        # seconds, not milliseconds, and a tight loop hides the real cause in the
-        # journal while burning restarts.
-        RestartSec = "15s";
-        # A restart must not be considered a fresh "start" for the rate limiter.
-        StartLimitBurst = 0;
-      };
-    });
+  systemd.services = lib.mkMerge [
+    (lib.mkIf config.services.cloudflared.enable {
+      "cloudflared-tunnel-8dcc83bd-eb95-4c0d-8f71-b92a27d37649" = hardening;
+    })
+    (lib.mkIf (config.networking.wireguard.interfaces ? proton0) {
+      "wireguard-proton0" = hardening;
+    })
+  ];
 }
