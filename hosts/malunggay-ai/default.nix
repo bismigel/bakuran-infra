@@ -207,6 +207,9 @@
     "d /home/labanos/.config 0755 labanos users -"
     "d /home/labanos/.config/bws 0700 labanos users -"
     "d /mnt/models 0755 root root -"
+    # vramsched mode state persists here across scheduler pod restarts (bakuran-gitops
+    # manifests/base/ai-platform/vramsched-state.yaml). uid/gid 65532 = the scheduler's runAsUser.
+    "d /mnt/models/vramsched-state 0700 65532 65532 -"
     "d /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d 0755 root root -"
     "r /var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl - - - -"
     "r /var/lib/rancher/k3s/agent/etc/containerd/config.toml.d/99-nvidia.toml - - - -"
