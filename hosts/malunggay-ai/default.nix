@@ -18,6 +18,7 @@
     ./disko.nix
     ./dev.nix
       ./../../modules/power-metrics.nix
+      ./../../modules/backup-openwebui.nix
 ];
 
   nixpkgs.config.allowUnfree = true;
@@ -430,6 +431,13 @@
     owner = "labanos";
     group = "users";
     mode = "0400";
+  };
+  # R2 credential-backup env (R2_* + AGE_RECIPIENT) for modules/backup-openwebui.nix, the same
+  # sops secret the Bakuran cluster uses (modules/base.nix). Rendered root-only.
+  sops.secrets."homelab_backup_env" = {
+    path = "/root/.config/homelab-backup.env";
+    owner = "root";
+    mode = "0600";
   };
   # sops-install-secrets writes the file but does not create its directory; the directory is
   # declared in the `systemd.tmpfiles.rules` block above, next to the k3s ones.
