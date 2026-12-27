@@ -11,6 +11,7 @@
 let
   script = pkgs.writeShellScript "homelab-backup-openwebui" ''
     set -euo pipefail
+    export HOME=/root   # rclone otherwise probes getent for the home dir and logs errors (no getent in PATH)
     env_file=/root/.config/homelab-backup.env
     [ -s "$env_file" ] || { echo "missing $env_file"; exit 1; }
     set -a; . "$env_file"; set +a
@@ -37,6 +38,12 @@ let
 
     ${pkgs.age}/bin/age -r "$AGE_RECIPIENT" "$w/payload.tgz" > "$out"
     ${pkgs.rclone}/bin/rclone copy "$out" "r2:$R2_BUCKET/openwebui/"
+    # Freshness metric for the node-exporter textfile collector on .85 (alert OpenWebUIBackupStale).
+    metric_dir=/var/lib/node-exporter/textfile
+    install -d -m 0755 "$metric_dir"
+    printf 'openwebui_backup_last_success_timestamp_seconds %s\n' "$(date +%s)" > "$metric_dir/openwebui_backup.prom.tmp"
+    chmod 0644 "$metric_dir/openwebui_backup.prom.tmp"
+    mv "$metric_dir/openwebui_backup.prom.tmp" "$metric_dir/openwebui_backup.prom"
     echo "openwebui backup -> r2:$R2_BUCKET/openwebui/ ($(du -h "$out" | cut -f1))"
   '';
 in
