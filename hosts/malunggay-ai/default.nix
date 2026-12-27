@@ -19,6 +19,7 @@
     ./dev.nix
       ./../../modules/power-metrics.nix
       ./../../modules/backup-openwebui.nix
+      ./../../modules/ai-research-probe.nix
 ];
 
   nixpkgs.config.allowUnfree = true;
