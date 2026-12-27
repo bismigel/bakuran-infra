@@ -81,6 +81,8 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "main" {
       # Access application gates `/admin`, not the hostname. The old host stays routed until its 301 lands.
       { hostname = "shortlist.jiffley.com", service = var.public_target },
       { hostname = "runbook.bismigel.dev", service = var.admin_target },
+      # Jiffley Realms public game (https://realms.jiffley.com); public ingress -> ExternalName realms-backend.
+      { hostname = "realms.jiffley.com", service = var.public_target },
       { service = "http_status:404" },
     ]
   }
