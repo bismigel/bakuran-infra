@@ -9,6 +9,8 @@
     nixpkgs-ai.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Independent inference pin: upgrading AMD drivers here must not roll the other hosts.
     nixpkgs-saluyot.url = "github:NixOS/nixpkgs/nixos-unstable";
+    home-manager-saluyot.url = "github:nix-community/home-manager";
+    home-manager-saluyot.inputs.nixpkgs.follows = "nixpkgs-saluyot";
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
     deploy-rs.url = "github:serokell/deploy-rs";
@@ -17,7 +19,7 @@
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-ai, nixpkgs-saluyot, disko, deploy-rs, sops-nix }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-ai, nixpkgs-saluyot, home-manager-saluyot, disko, deploy-rs, sops-nix }:
     let
       # Commands a *host* runs (ADR 0019: a command belongs to the repository that builds the closure it runs inside). They are
       # standard-library-only Go, so there is nothing to vendor and `vendorHash = null` is honest rather than a placeholder.
@@ -152,7 +154,11 @@
       # .91 — standalone dual Radeon inference host; not a k3s member.
       saluyot-inference = nixpkgs-saluyot.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ disko.nixosModules.disko ./hosts/saluyot-inference/default.nix ];
+        modules = [
+          disko.nixosModules.disko
+          home-manager-saluyot.nixosModules.home-manager
+          ./hosts/saluyot-inference/default.nix
+        ];
       };
 
       # .85 (Lenovo ThinkStation P520c, 32 GB RAM, RTX A4500 20 GB) — dedicated standalone AI k3s host.

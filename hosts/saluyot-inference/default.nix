@@ -45,6 +45,12 @@ in
   };
   security.sudo.wheelNeedsPassword = false;
 
+  home-manager = {
+    useGlobalPkgs = true;
+    useUserPackages = true;
+    users.nixos = import ./home.nix;
+  };
+
   # The models partition is local and independent of the OS / Nix store.
   systemd.tmpfiles.rules = [ "d /mnt/models 0750 nixos users -" ];
   services.fstrim.enable = true;
