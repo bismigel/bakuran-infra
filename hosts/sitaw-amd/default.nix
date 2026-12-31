@@ -161,12 +161,14 @@
     # the edge lock above still keeps NodePorts loopback-only; it is the one service VIP the estate
     # exposes to the LAN, because TV clients cannot use Cloudflare Access.
     interfaces.enp8s0.allowedTCPPorts = [ 8096 ];
+    # 5353 (mDNS) and 5540 (Matter) on VLAN 10 LAN NIC only for python-matter-server.
+    interfaces.enp8s0.allowedUDPPorts = [ 5353 5540 ];
     # `extraCommands` is defined in modules/base.nix; mkAfter appends instead of
     # conflicting with it.
     extraCommands = lib.mkAfter ''
       iptables -I nixos-fw 1 -p tcp -m iprange --src-range 192.168.10.80-192.168.10.84 \
         -m multiport --dports 2049,111 -j nixos-fw-accept
-      iptables -I nixos-fw 1 -p tcp -s 10.42.0.0/16 -m multiport --dports 2049 -j nixos-fw-accept
+      iptables -I nixos-fw 1 -p tcp -s 10.42.0.0/16 -m multiport --dports 2049,5580 -j nixos-fw-accept
       iptables -I nixos-fw 1 -p udp -m iprange --src-range 192.168.10.80-192.168.10.84 \
         -m multiport --dports 2049,111 -j nixos-fw-accept
     '';
