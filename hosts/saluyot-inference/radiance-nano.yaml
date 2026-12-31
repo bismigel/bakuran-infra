@@ -1,0 +1,48 @@
+server:
+  host: 127.0.0.1
+  port: PORT
+  api-key-env: RADIANCE_API_KEY
+
+memory:
+  gpu-headroom-mib: 64
+  host-headroom-mib: 4096
+
+models:
+  mistral-5-nano:
+    model: /bench/nemochonk-nano-iq2r-xl-mtp.rad
+    tp: 1
+    placement: expert_tiered
+    host-pool-mib: 32768
+    kv-cache-dtype: fp8
+    state-cache-dtype: f32
+    embedding-placement: ram
+    mm-max-patches: 0
+    num-speculative-tokens: 2
+    draft-window: fixed
+    draft-coupling: on
+    draft-verify: traversal
+    draft-depth: adaptive
+    draft-depth-max: 2
+    draft-depth-min: 1
+    draft-depth-stop: 0.75
+    draft-depth-load: on
+    draft-suffix: on
+    draft-suffix-max: 7
+    draft-hybrid: on
+    max-model-len: 491520
+    max-num-seqs: 3
+    max-num-batched-tokens: 8192
+    prefill-span: 4
+    prefill-span-min: 0
+    prefill-span-pass: step
+    prefill-span-first: on
+    prefill-tail-snapshot: off
+    prefix-cache-ttl: 300
+    prefix-resume: nearest
+    checkpoint-dtype: bf16
+    checkpoint-slots: 32
+    temp: 1.0
+    top-p: 1.0
+    min-p: 0.005
+    reasoning-effort: high
+    reasoning-effort-map: {medium: high, xhigh: max}

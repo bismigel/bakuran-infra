@@ -3,7 +3,7 @@ let
   bootstrapKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILj/syjQTnLwTGNHC4IKec2QXJpzXOExBQKGJI6/p4Mz";
 in
 {
-  imports = [ ./disko.nix ];
+  imports = [ ./disko.nix ./vramsched.nix ];
 
   boot.initrd.availableKernelModules = [ "xhci_pci" "ehci_pci" "nvme" "usbhid" "usb_storage" "sd_mod" ];
   boot.kernelPackages = pkgs.linuxPackages_latest;
