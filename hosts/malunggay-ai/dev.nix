@@ -91,6 +91,8 @@
       # Same workstation key already authorized for root in default.nix; grants access strictly to
       # the unprivileged `labanos` dev slice (no wheel/sudo) so `herdr machine add` works directly.
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILj/syjQTnLwTGNHC4IKec2QXJpzXOExBQKGJI6/p4Mz nix-station-opencode"
+      # Gaming PC (Kalachuchi-PC, .86) dev key so `herdr` on `halaman` can attach to malunggay-ai.
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPfWxvkd3Yfc8fi4AyLPZ/np1XgpoknCEE+JgbXp8syJ halaman@Kalachuchi-PC"
     ];
   };
 
