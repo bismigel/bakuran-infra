@@ -7,6 +7,8 @@
     # Dedicated bleeding-edge channel for malunggay-ai (.85) so `nix flake update nixpkgs-ai`
     # advances its kernel, NVIDIA open driver, CDI toolkit, and k3s without touching .80/.81/.82.
     nixpkgs-ai.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Independent inference pin: upgrading AMD drivers here must not roll the other hosts.
+    nixpkgs-saluyot.url = "github:NixOS/nixpkgs/nixos-unstable";
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
     deploy-rs.url = "github:serokell/deploy-rs";
@@ -15,7 +17,7 @@
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-ai, disko, deploy-rs, sops-nix }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-ai, nixpkgs-saluyot, disko, deploy-rs, sops-nix }:
     let
       # Commands a *host* runs (ADR 0019: a command belongs to the repository that builds the closure it runs inside). They are
       # standard-library-only Go, so there is nothing to vendor and `vendorHash = null` is honest rather than a placeholder.
@@ -147,6 +149,12 @@
       ];
     };
 
+      # .91 — standalone dual Radeon inference host; not a k3s member.
+      saluyot-inference = nixpkgs-saluyot.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [ disko.nixosModules.disko ./hosts/saluyot-inference/default.nix ];
+      };
+
       # .85 (Lenovo ThinkStation P520c, 32 GB RAM, RTX A4500 20 GB) — dedicated standalone AI k3s host.
       malunggay-ai = nixpkgs-ai.lib.nixosSystem {
         system = "x86_64-linux";
@@ -221,6 +229,10 @@
             user = "root";
             path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.kamatis-mbp;
           };
+        };
+        saluyot-inference = {
+          hostname = "192.168.10.91";
+          profiles.system.path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.saluyot-inference;
         };
         malunggay-ai = {
           hostname = "192.168.10.85";
