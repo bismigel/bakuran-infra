@@ -132,6 +132,7 @@ locals {
     "argo",
     "runbook",
     "homepage",
+    "ha",
     "git",
     "artifact",
     "langfuse",
