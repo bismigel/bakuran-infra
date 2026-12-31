@@ -38,7 +38,10 @@ in
   users.users.nixos = {
     isNormalUser = true;
     extraGroups = [ "wheel" "video" "render" ];
-    openssh.authorizedKeys.keys = [ bootstrapKey ];
+    openssh.authorizedKeys.keys = [
+      bootstrapKey
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPfWxvkd3Yfc8fi4AyLPZ/np1XgpoknCEE+JgbXp8syJ halaman@Kalachuchi-PC"
+    ];
   };
   security.sudo.wheelNeedsPassword = false;
 
