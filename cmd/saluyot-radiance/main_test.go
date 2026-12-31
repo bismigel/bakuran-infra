@@ -8,17 +8,26 @@ import (
 )
 
 func TestRender(t *testing.T) {
-	tpl := "server:\n  port: PORT\nmodels:\n  nano:\n    tp: 1\n    kv-cache-dtype: fp8\n"
-	refConf, refDevices, refHIP, err := render(tpl, "reference", "18400")
-	if err != nil || refDevices != "GPU-"+ref || refHIP != "0" {
-		t.Fatalf("reference render: %q %q %v", refDevices, refHIP, err)
+	tpl := "server:\n  port: PORT\nmodels:\n  mistral-5-nano:\n    max-model-len: MAX_MODEL_LEN\n    max-num-seqs: MAX_NUM_SEQS\n"
+	want := map[string][2]string{
+		"1m":   {"1048576", "1"},
+		"2m":   {"1048576", "2"},
+		"512k": {"524288", "2"},
+		"262k": {"262144", "4"},
 	}
-	dual, dualDevices, dualHIP, err := render(tpl, "dual", "18400")
-	if err != nil || dualDevices != "GPU-"+nitro+",GPU-"+ref || dualHIP != "0,1" || dual != strings.Replace(refConf, "tp: 1", "tp: 2", 1) {
-		t.Fatalf("dual render: %q %q %q %v", dual, dualDevices, dualHIP, err)
+	for opt, exp := range want {
+		cfg, err := render(tpl, opt, "18400")
+		if err != nil {
+			t.Fatalf("render(%q): %v", opt, err)
+		}
+		if !strings.Contains(cfg, "port: 18400\n") ||
+			!strings.Contains(cfg, "max-model-len: "+exp[0]+"\n") ||
+			!strings.Contains(cfg, "max-num-seqs: "+exp[1]+"\n") {
+			t.Fatalf("render(%q) unexpected config:\n%s", opt, cfg)
+		}
 	}
-	for _, pair := range [][2]string{{"stale", "18400"}, {"nitro", "18121\nserver:"}} {
-		if _, _, _, err := render(tpl, pair[0], pair[1]); err == nil {
+	for _, pair := range [][2]string{{"stale", "18400"}, {"2m", "18121\nserver:"}, {"1m", "80"}} {
+		if _, err := render(tpl, pair[0], pair[1]); err == nil {
 			t.Errorf("accepted invalid inputs %v", pair)
 		}
 	}
@@ -36,24 +45,24 @@ func TestCheckCardsFailsClosed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("card1", "unique_id", ref)
-	write("card2", "unique_id", nitro)
+	write("card1", "unique_id", refUID)
+	write("card2", "unique_id", nitroUID)
 	write("card1", "mem_info_vram_used", "15")
 	write("card2", "mem_info_vram_used", "15")
-	if err := checkCards(root); err != nil {
+	if err := checkCards(root, busyVRAMLimit); err != nil {
 		t.Fatal(err)
 	}
-	write("card1", "unique_id", nitro)
-	if err := checkCards(root); err == nil {
+	write("card1", "unique_id", nitroUID)
+	if err := checkCards(root, busyVRAMLimit); err == nil {
 		t.Fatal("accepted a changed card identity")
 	}
-	write("card1", "unique_id", ref)
-	write("card2", "mem_info_vram_used", "1073741825")
-	if err := checkCards(root); err == nil {
+	write("card1", "unique_id", refUID)
+	write("card2", "mem_info_vram_used", "2147483649")
+	if err := checkCards(root, busyVRAMLimit); err == nil {
 		t.Fatal("accepted a busy GPU")
 	}
 	write("card2", "mem_info_vram_used", "invalid")
-	if err := checkCards(root); err == nil {
+	if err := checkCards(root, busyVRAMLimit); err == nil {
 		t.Fatal("accepted invalid telemetry")
 	}
 }

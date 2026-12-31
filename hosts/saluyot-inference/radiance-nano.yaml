@@ -9,38 +9,43 @@ memory:
 
 models:
   mistral-5-nano:
-    model: /bench/nemochonk-nano-iq2r-xl-mtp.rad
-    tp: 1
+    model: /bench/nemochonk-nano-iq3r-s-mtp.rad
+    tp: 2
+    p2p: off
+    tp-wire: exact
+    plugin-options:
+      mistrallarge5:
+        expert-split: width
     placement: expert_tiered
     host-pool-mib: 32768
     kv-cache-dtype: fp8
     state-cache-dtype: f32
     embedding-placement: ram
-    mm-max-patches: 0
-    num-speculative-tokens: 2
+    vision-tower-placement: ram
+    num-speculative-tokens: 3
     draft-window: fixed
     draft-coupling: on
     draft-verify: traversal
     draft-depth: adaptive
-    draft-depth-max: 2
+    draft-depth-max: 3
     draft-depth-min: 1
-    draft-depth-stop: 0.75
+    draft-depth-stop: 0.45
     draft-depth-load: on
     draft-suffix: on
-    draft-suffix-max: 7
-    draft-hybrid: on
-    max-model-len: 491520
-    max-num-seqs: 3
-    max-num-batched-tokens: 8192
-    prefill-span: 4
+    draft-suffix-max: 5
+    draft-hybrid: off
+    max-model-len: MAX_MODEL_LEN
+    max-num-seqs: MAX_NUM_SEQS
+    max-num-batched-tokens: 4096
+    prefill-span: 2
     prefill-span-min: 0
     prefill-span-pass: step
     prefill-span-first: on
     prefill-tail-snapshot: off
-    prefix-cache-ttl: 300
+    prefix-cache-ttl: 0
     prefix-resume: nearest
     checkpoint-dtype: bf16
-    checkpoint-slots: 32
+    checkpoint-slots: 128
     temp: 1.0
     top-p: 1.0
     min-p: 0.005

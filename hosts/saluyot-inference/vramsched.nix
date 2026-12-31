@@ -14,25 +14,26 @@ let
   };
   launcher = pkgs.buildGoModule {
     pname = "saluyot-radiance";
-    version = "1";
+    version = "2";
     src = lib.cleanSource ../..;
     subPackages = [ "cmd/saluyot-radiance" ];
     vendorHash = null;
     env.CGO_ENABLED = 0;
   };
-  image = "docker.io/stilldeadcode/radiance@sha256:fe3b8c875dc2160bd49f7256544aeed34cb83f879174832b9054fe6a5624edc8";
+  image = "docker.io/stilldeadcode/radiance@sha256:4ffffc0fc6415aedb17a276ee1eb28c2e49bb73b7756714040c02ae59ef571b2";
   podman = lib.getExe pkgs.podman;
-  containerStore = "--root /mnt/models/.saluyot-oci --storage-driver vfs";
-  mkModel = name: lane: gpu: vram: {
-    inherit name gpu;
+  containerStore = "--root /mnt/models/radiance-bench/containers --runroot /run/saluyot-radiance-bench --storage-driver vfs --runtime ${lib.getExe pkgs.crun}";
+  mkModel = name: opt: {
+    inherit name;
     engine = "process";
+    gpu = "1,2";
     command = [
-      "${launcher}/bin/saluyot-radiance" "launch" lane "\${PORT}"
+      "${launcher}/bin/saluyot-radiance" "launch" opt "\${PORT}"
       podman "${./radiance-nano.yaml}" "/run/saluyot-vramsched"
     ];
     upstream_model = "mistral-5-nano";
     api_key_env = "RADIANCE_API_KEY";
-    vram_mb = vram;
+    vram_mb = 23000;
     host_ram_mb = 36864;
     idle_ttl = "30m";
     startup_timeout = "10m";
@@ -52,24 +53,37 @@ let
         admin_token_env = "VRAMSCHED_ADMIN_TOKEN";
       };
     };
-    telemetry = { gpu = "amd"; require_telemetry = true; };
-    scheduler = {
-      safety_margin_mb = 64;
-      ram_buffer_mb = 4096;
-      mode_state_file = "/var/lib/saluyot-vramsched/mode.json";
+    telemetry = {
+      gpu = "amd";
+      amd_gpu_sysfs_root = "/sys/class/drm";
+      require_telemetry = true;
     };
-    # Exactly one choice can run at once. Inactive choices fail rather than auto-evicting a stream.
+    scheduler = {
+      sweep_interval = "30s";
+      eviction_release_timeout = "15s";
+      safety_margin_mb = 256;
+      ram_buffer_mb = 1024;
+      cancel_orphan_wakes = true;
+      mode_state_file = "/var/lib/saluyot-vramsched/modes.json";
+    };
+    # Exactly one pooled NemoChonk IQ3R-S shape can run at once on dual RX 7900 XTX.
     modes.xtx = {
       alias = "local-xtx";
-      default = "dual";
-      keep_warm = false;
+      default = "2m";
+      keep_warm = true;
       auto_wake = false;
-      options = { reference = "xtx-reference"; nitro = "xtx-nitro"; dual = "xtx-dual"; };
+      options = {
+        "1m" = "nano-1m";
+        "2m" = "nano-2m";
+        "512k" = "nano-512k";
+        "262k" = "nano-262k";
+      };
     };
     models = [
-      (mkModel "xtx-reference" "reference" "1" 23000)
-      (mkModel "xtx-nitro" "nitro" "2" 23000)
-      (mkModel "xtx-dual" "dual" "1,2" 46000)
+      (mkModel "nano-1m" "1m")
+      (mkModel "nano-2m" "2m")
+      (mkModel "nano-512k" "512k")
+      (mkModel "nano-262k" "262k")
     ];
   };
 in
@@ -95,7 +109,7 @@ in
       RuntimeDirectory = "saluyot-vramsched";
       RuntimeDirectoryMode = "0755";
       ExecCondition = "${launcher}/bin/saluyot-radiance check";
-      ExecStartPre = "${podman} ${containerStore} pull ${image}";
+      ExecStartPre = "${pkgs.bash}/bin/bash -ec '${podman} ${containerStore} image exists ${image} || ${podman} ${containerStore} pull ${image}'";
       ExecStart = "${vramsched}/bin/vramsched serve --config ${config}";
       LimitMEMLOCK = "infinity";
       TimeoutStartSec = "15min";
