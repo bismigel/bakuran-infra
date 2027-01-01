@@ -9,13 +9,14 @@ memory:
 
 models:
   mistral-5-nano:
-    model: /bench/nemochonk-nano-iq3r-s-mtp.rad
+    model: /bench/nemochonk-nano-heretic-iq3r-mtp-df2.rad
     tp: 2
     p2p: off
     tp-wire: exact
     plugin-options:
       mistrallarge5:
         expert-split: width
+        drafter: mtp
     placement: expert_tiered
     host-pool-mib: 32768
     kv-cache-dtype: fp8

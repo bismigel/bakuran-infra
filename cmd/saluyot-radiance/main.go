@@ -17,9 +17,11 @@ import (
 )
 
 const (
-	modelPath     = "/mnt/models/radiance-nano-2121/nemochonk-nano-iq3r-s-mtp.rad"
-	modelSize     = int64(49771155456)
-	image         = "docker.io/stilldeadcode/radiance@sha256:4ffffc0fc6415aedb17a276ee1eb28c2e49bb73b7756714040c02ae59ef571b2"
+	modelPath     = "/mnt/models/radiance-nano-2121/nemochonk-nano-heretic-iq3r-mtp-df2.rad"
+	modelSize     = int64(47656536064)
+	pluginPath    = "/mnt/models/radiance-nano-2121/heretic-plugin/mistrallarge5.so"
+	pluginSize    = int64(6074128)
+	image         = "docker.io/stilldeadcode/radiance:2.12.0@sha256:492916619739d14bfa5fb972c5e6a87f0d8e0637e65044f7b3daf2873d4460e8"
 	podmanRoot    = "/mnt/models/radiance-bench/containers"
 	podmanRunroot = "/run/saluyot-radiance-bench"
 	containerName = "saluyot-radiance"
@@ -140,7 +142,11 @@ func run(args []string) error {
 	}
 	info, err := os.Stat(modelPath)
 	if err != nil || !info.Mode().IsRegular() || info.Size() != modelSize {
-		return fmt.Errorf("the verified %d-byte IQ3R-S checkpoint is missing or has the wrong size", modelSize)
+		return fmt.Errorf("the verified %d-byte Heretic IQ3R checkpoint is missing or has the wrong size", modelSize)
+	}
+	pluginInfo, err := os.Stat(pluginPath)
+	if err != nil || !pluginInfo.Mode().IsRegular() || pluginInfo.Size() != pluginSize {
+		return fmt.Errorf("the verified %d-byte Heretic mistrallarge5 plugin is missing or has the wrong size", pluginSize)
 	}
 	if os.Getenv("RADIANCE_API_KEY") == "" || os.Getenv("VRAMSCHED_API_KEYS") == "" || os.Getenv("VRAMSCHED_ADMIN_TOKEN") == "" {
 		return errors.New("missing Radiance or scheduler credential")
@@ -180,6 +186,7 @@ func run(args []string) error {
 		"--env", "GPU_MAX_HW_QUEUES=2",
 		"--volume", cfgPath+":/bench/radiance.yaml:ro",
 		"--volume", modelPath+":/bench/"+filepath.Base(modelPath)+":ro",
+		"--volume", pluginPath+":/opt/radiance/share/radiance/architectures/mistrallarge5.so:ro",
 		image, "--config", "/bench/radiance.yaml",
 	)
 	if out, err := runCmd.CombinedOutput(); err != nil {
