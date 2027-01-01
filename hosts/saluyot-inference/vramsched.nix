@@ -14,13 +14,13 @@ let
   };
   launcher = pkgs.buildGoModule {
     pname = "saluyot-radiance";
-    version = "2";
+    version = "3";
     src = lib.cleanSource ../..;
     subPackages = [ "cmd/saluyot-radiance" ];
     vendorHash = null;
     env.CGO_ENABLED = 0;
   };
-  image = "docker.io/stilldeadcode/radiance@sha256:4ffffc0fc6415aedb17a276ee1eb28c2e49bb73b7756714040c02ae59ef571b2";
+  image = "docker.io/stilldeadcode/radiance:2.12.0@sha256:492916619739d14bfa5fb972c5e6a87f0d8e0637e65044f7b3daf2873d4460e8";
   podman = lib.getExe pkgs.podman;
   containerStore = "--root /mnt/models/radiance-bench/containers --runroot /run/saluyot-radiance-bench --storage-driver vfs --runtime ${lib.getExe pkgs.crun}";
   mkModel = name: opt: {
@@ -66,7 +66,7 @@ let
       cancel_orphan_wakes = true;
       mode_state_file = "/var/lib/saluyot-vramsched/modes.json";
     };
-    # Exactly one pooled NemoChonk IQ3R-S shape can run at once on dual RX 7900 XTX.
+    # Exactly one pooled NemoChonk Heretic IQ3R shape can run at once on dual RX 7900 XTX.
     modes.xtx = {
       alias = "local-xtx";
       default = "2m";
