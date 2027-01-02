@@ -2,10 +2,10 @@
 let
   vramsched = pkgs.stdenvNoCC.mkDerivation {
     pname = "vramsched";
-    version = "0.3.0";
+    version = "0.4.0";
     src = pkgs.fetchurl {
-      url = "https://github.com/bismigel/vramsched/releases/download/v0.3.0/vramsched_linux_amd64.tar.gz";
-      hash = "sha256-stj2FsJ0a7gWluc9/FtsKyEsVd+hR0X3V0nqEMs90Io=";
+      url = "https://github.com/bismigel/vramsched/releases/download/v0.4.0/vramsched_linux_amd64.tar.gz";
+      hash = "sha256-3Klkf14ah0y8QSsT5pDIUOpO4b/IUU7En/ncccn0xKY=";
     };
     sourceRoot = ".";
     installPhase = ''
