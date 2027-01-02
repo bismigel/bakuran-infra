@@ -3,6 +3,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net"
@@ -21,6 +22,9 @@ const (
 	modelSize     = int64(47656536064)
 	pluginPath    = "/mnt/models/radiance-nano-2121/heretic-plugin/mistrallarge5.so"
 	pluginSize    = int64(6074128)
+	kernelPath    = "/mnt/models/radiance-nano-2121/hardened-selector/libr3d.so"
+	kernelSize    = int64(56880968)
+	kernelSHA256  = "d53844adc264f161a20a1834aa0da304f2d2d0b9d749027a4a3417981db9214f"
 	image         = "docker.io/stilldeadcode/radiance:2.12.0@sha256:492916619739d14bfa5fb972c5e6a87f0d8e0637e65044f7b3daf2873d4460e8"
 	podmanRoot    = "/mnt/models/radiance-bench/containers"
 	podmanRunroot = "/run/saluyot-radiance-bench"
@@ -69,6 +73,31 @@ func checkCards(sysfs string, limit uint64) error {
 		if err != nil || used > limit {
 			return fmt.Errorf("%s is busy (%d bytes) or telemetry is invalid; refusing a second heavy workload", card, used)
 		}
+	}
+	return nil
+}
+
+func verifyFileSHA256(path string, wantSize int64, wantSHA string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file", path)
+	}
+	if info.Size() != wantSize {
+		return fmt.Errorf("%s has size %d, want %d", path, info.Size(), wantSize)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if int64(len(b)) != wantSize {
+		return fmt.Errorf("%s changed while being read", path)
+	}
+	got := fmt.Sprintf("%x", sha256.Sum256(b))
+	if got != wantSHA {
+		return fmt.Errorf("%s has SHA-256 %s, want %s", path, got, wantSHA)
 	}
 	return nil
 }
@@ -148,6 +177,9 @@ func run(args []string) error {
 	if err != nil || !pluginInfo.Mode().IsRegular() || pluginInfo.Size() != pluginSize {
 		return fmt.Errorf("the verified %d-byte Heretic mistrallarge5 plugin is missing or has the wrong size", pluginSize)
 	}
+	if err := verifyFileSHA256(kernelPath, kernelSize, kernelSHA256); err != nil {
+		return fmt.Errorf("hardened selector kernel verification failed: %w", err)
+	}
 	if os.Getenv("RADIANCE_API_KEY") == "" || os.Getenv("VRAMSCHED_API_KEYS") == "" || os.Getenv("VRAMSCHED_ADMIN_TOKEN") == "" {
 		return errors.New("missing Radiance or scheduler credential")
 	}
@@ -187,6 +219,7 @@ func run(args []string) error {
 		"--volume", cfgPath+":/bench/radiance.yaml:ro",
 		"--volume", modelPath+":/bench/"+filepath.Base(modelPath)+":ro",
 		"--volume", pluginPath+":/opt/radiance/share/radiance/architectures/mistrallarge5.so:ro",
+		"--volume", kernelPath+":/opt/radiance/share/radiance/kernels/libr3d.so:ro",
 		image, "--config", "/bench/radiance.yaml",
 	)
 	if out, err := runCmd.CombinedOutput(); err != nil {

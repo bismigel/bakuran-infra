@@ -14,7 +14,7 @@ let
   };
   launcher = pkgs.buildGoModule {
     pname = "saluyot-radiance";
-    version = "3";
+    version = "4";
     src = lib.cleanSource ../..;
     subPackages = [ "cmd/saluyot-radiance" ];
     vendorHash = null;
