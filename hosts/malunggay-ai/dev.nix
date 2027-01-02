@@ -1,4 +1,30 @@
 { config, pkgs, lib, sshPubKey, ... }:
+let
+  # Pin only Pi; advancing nixpkgs-ai would also change the kernel, NVIDIA drivers, and k3s.
+  # Hashes are from the Nixpkgs pi-coding-agent 1.12.0 package definition.
+  piSrc_1_12_0 = pkgs.fetchFromGitHub {
+    owner = "earendil-works";
+    repo = "pi";
+    tag = "v1.12.0";
+    hash = "sha256-ivbJVyL22LtbPofPM7DuOa0G54Vq6iHL6gAtwnRBVfk=";
+  };
+  piNpmDeps_1_12_0 = pkgs.fetchNpmDeps {
+    name = "pi-coding-agent-1.12.0-npm-deps";
+    src = piSrc_1_12_0;
+    hash = "sha256-JWqS+tRJQpaG5Jnb2+8ECpWKoDSmLWl4WOYA3ngzqqQ=";
+    fetcherVersion = 1;
+  };
+  piCodingAgent_1_12_0 = pkgs.pi-coding-agent.overrideAttrs (old: {
+    version = "1.12.0";
+    src = piSrc_1_12_0;
+    npmDepsHash = "sha256-JWqS+tRJQpaG5Jnb2+8ECpWKoDSmLWl4WOYA3ngzqqQ=";
+    npmDeps = piNpmDeps_1_12_0;
+    modelData = pkgs.fetchurl {
+      url = "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.12.0.tgz";
+      hash = "sha256-3qgR1nWpa3LXD3V+3Vzp/dV8MUt/qiAqxXDSZFMonAM=";
+    };
+  });
+in
 
 # Remote development and headless Herdr workspace on malunggay-ai (.85).
 #
@@ -223,7 +249,7 @@
       nix
       openssh
       # Harness binaries the panes launch (`pi`, `claude`, `agy`) plus the tools agents expect.
-      pi-coding-agent
+      piCodingAgent_1_12_0
       claude-code
       antigravity-cli
       gh
@@ -274,7 +300,7 @@
     # Agent toolchain so `pi`, `claude` and `agy` run on `.85` instead of the memory-constrained
     # workstation (plan: docs/plans/2026-12-07-remote-herdr-dev-on-malunggay.md). Kept declarative so
     # the three harnesses upgrade with the host, not with an ad-hoc `nix profile install`.
-    pi-coding-agent
+    piCodingAgent_1_12_0
     claude-code
     antigravity-cli
     gh
