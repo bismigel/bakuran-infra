@@ -36,6 +36,7 @@
       };
     in {
     packages = eachSystem (system: {
+      backup-preflight = mkGo system "backup-preflight";
       preflight-wg = mkGo system "preflight-wg";
       verify-backup-copies = mkGo system "verify-backup-copies";
     });
