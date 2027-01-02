@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +32,30 @@ func TestRender(t *testing.T) {
 		if _, err := render(tpl, pair[0], pair[1]); err == nil {
 			t.Errorf("accepted invalid inputs %v", pair)
 		}
+	}
+}
+
+func TestVerifyFileSHA256(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "libr3d.so")
+	payload := []byte("selector test payload")
+	if err := os.WriteFile(path, payload, 0444); err != nil {
+		t.Fatal(err)
+	}
+	wantSHA := fmt.Sprintf("%x", sha256.Sum256(payload))
+	if err := verifyFileSHA256(path, int64(len(payload)), wantSHA); err != nil {
+		t.Fatalf("rejected a verified file: %v", err)
+	}
+	if err := verifyFileSHA256(path, int64(len(payload)+1), wantSHA); err == nil {
+		t.Fatal("accepted a wrong size")
+	}
+	if err := verifyFileSHA256(path, int64(len(payload)), strings.Repeat("0", 64)); err == nil {
+		t.Fatal("accepted a wrong SHA-256")
+	}
+	if err := verifyFileSHA256(path+"-missing", int64(len(payload)), wantSHA); err == nil {
+		t.Fatal("accepted a missing file")
+	}
+	if err := verifyFileSHA256(t.TempDir(), int64(len(payload)), wantSHA); err == nil {
+		t.Fatal("accepted a directory")
 	}
 }
 
