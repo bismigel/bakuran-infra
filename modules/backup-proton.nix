@@ -25,7 +25,7 @@
 #   * retention is deliberate and bounded: only archives older than 60 days are deleted, so a bug can never touch the
 #     recent copies.
 #   * OnFailure -> homelab-alert, so an expired Proton session pages instead of going silent.
-{ config, lib, pkgs, unstable, ... }:
+{ config, lib, pkgs, unstable, self, ... }:
 
 let
   cfgFile = "/root/.config/rclone/proton.conf";
@@ -81,11 +81,19 @@ in
       archive="/tmp/proton-$stamp.tar.age"
       trap 'rm -rf "$stage" "$archive" "$clean_cfg"' EXIT
 
+      # 2027-01-02: staging plus the encrypted archive briefly needed 18.5 GB on / and crossed
+      # kubelet's 10% eviction threshold. Refuse before copying when root cannot hold both copies
+      # and the archive-phase reserve (checked again below with the measured stage size).
+      ${self.packages.${pkgs.system}.backup-preflight}/bin/backup-preflight --phase start --root / --minimum-percent 30
+
       # A consistent snapshot from R2 (the one place every prefix already lands).
       for d in ${lib.concatStringsSep " " prefixes}; do
         "$RCLONE" --config /dev/null copy "r2:$R2_BUCKET/$d" "$stage/$d" \
           --stats-one-line --log-level INFO
       done
+
+      # Recheck with the actual staged bytes: available must cover another archive plus a 12% root reserve.
+      ${self.packages.${pkgs.system}.backup-preflight}/bin/backup-preflight --phase archive --root / --stage "$stage" --reserve-percent 12
 
       # Encrypt to the existing backup key; no new key to lose.
       "$TAR" -C "$stage" -cf - ${lib.concatStringsSep " " prefixes} \
